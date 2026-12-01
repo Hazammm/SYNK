@@ -38,6 +38,8 @@ model User {
   notifyReactions          Boolean              @default(true)
   // Words that alert this person when someone posts them in a channel they are in.
   alertKeywords            String[]             @default([])
+  // Email mentions and direct messages left unread for a while.
+  emailMissed              Boolean              @default(true)
   // Profile shown to teammates.
   title                    String               @default("")
   phone                    String               @default("")
@@ -561,6 +563,8 @@ model Notification {
   messageId   String?
   commentId   String?
   readAt      DateTime?
+  // Set when the alert was included in a "you missed" email, so it is only emailed once.
+  emailedAt   DateTime?
   createdAt   DateTime         @default(now())
   recipient   User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   actor       User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
