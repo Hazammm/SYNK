@@ -3,8 +3,9 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { db } from "../../lib/db";
 import { AppError } from "../../lib/errors";
-import { requireProject, type ProjectAction } from "../../lib/permissions";
+import { requireChannel, requireProject, type ProjectAction } from "../../lib/permissions";
 import { idSchema } from "../../lib/validation";
+import { sendMessage } from "../chat/service";
 import { CODE_HOSTS, type CodeHost, type HostConnection, type LinkedRepository, type RemoteRepository, type SyncResult, type TicketPullRequest, type TicketPullRequests } from "../../lib/code-host-types";
 import { providers } from "./providers";
 import { fullNameSchema, validSignature, type RemotePullRequest } from "./providers/shared";
@@ -16,7 +17,7 @@ export const codeHostSchema = z.enum(["GITHUB", "BITBUCKET"]);
 const linkRepositorySchema = z.object({ provider: codeHostSchema, fullName: fullNameSchema }).strict();
 const linkPullRequestSchema = z.object({ url: z.string().trim().min(1).max(300) }).strict();
 
-const repositoryInclude = { connectedBy: { select: { name: true } }, _count: { select: { pullRequests: true } } } satisfies Prisma.RepositoryInclude;
+const repositoryInclude = { connectedBy: { select: { name: true } }, announceChannel: { select: { id: true, name: true } }, _count: { select: { pullRequests: true } } } satisfies Prisma.RepositoryInclude;
 const pullRequestInclude = { repository: { select: { provider: true, fullName: true } } } satisfies Prisma.PullRequestInclude;
 
 export const webhookUrl = (provider: CodeHost) =>
@@ -26,6 +27,7 @@ const serializeRepository = (row: Prisma.RepositoryGetPayload<{ include: typeof 
   id: row.id, provider: row.provider, fullName: row.fullName, url: row.url, connectedBy: row.connectedBy?.name ?? null, pullRequestCount: row._count.pullRequests,
   // The secret lets someone forge deliveries, so only the admins who set the webhook up see it.
   webhook: admin ? { url: webhookUrl(row.provider), secret: row.webhookSecret } : null,
+  announceChannel: row.announceChannel ? { id: row.announceChannel.id, name: row.announceChannel.name ?? "" } : null,
 });
 const serializePullRequest = (row: Prisma.PullRequestGetPayload<{ include: typeof pullRequestInclude }>): TicketPullRequest => ({
   id: row.id, number: row.number, title: row.title, url: row.url, status: row.status, branch: row.branch, author: row.author,
@@ -169,6 +171,44 @@ export async function receiveWebhook(provider: CodeHost, headers: Headers, rawBo
   const trusted = repositories.filter(repository => validSignature(repository.webhookSecret, rawBody, headers.get(host.signatureHeader)));
   // The same answer whether the repository is unknown or the signature is wrong.
   if (!trusted.length) throw new AppError(401, "Unknown repository or invalid signature.");
-  for (const repository of trusted) await record(repository, event.pullRequest);
+  for (const repository of trusted) {
+    const before = await db.pullRequest.findFirst({ where: { repositoryId: repository.id, number: event.pullRequest.number }, select: { status: true } });
+    await record(repository, event.pullRequest);
+    await announcePullRequest(repository, event.pullRequest, before?.status ?? null);
+  }
   return { ok: true, updated: trusted.length };
+}
+
+// Chooses (or clears, with null) the channel a repository's pull request updates go to. Workspace admins only,
+// and they must be in the channel, because the updates are posted in their name.
+export async function setAnnounceChannel(userId: string, repositoryId: string, input: unknown) {
+  const { channelId } = z.object({ channelId: idSchema.nullable() }).strict().parse(input);
+  const repository = await requireRepository(userId, repositoryId, "project:manage");
+  if (channelId) {
+    const channel = await requireChannel(userId, channelId);
+    const project = await db.project.findUniqueOrThrow({ where: { id: repository.projectId }, select: { workspaceId: true } });
+    if (channel.workspaceId !== project.workspaceId) throw new AppError(404, "Channel not found.");
+    if (channel.type === "DM" || channel.type === "GROUP_DM") throw new AppError(400, "Choose a channel, not a direct message.");
+  }
+  const updated = await db.repository.update({
+    where: { id: repository.id }, data: { announceChannelId: channelId, announceById: channelId ? userId : null }, include: repositoryInclude,
+  });
+  return { repository: serializeRepository(updated, true) };
+}
+
+// Posts "Pull request #12 merged" when a webhook moves a pull request to a new state. The client ID is fixed per
+// pull request and state, so a repeated delivery posts once. A failed post (the poster left the channel, or it
+// was archived) never fails the webhook.
+async function announcePullRequest(repository: { id: string; provider: CodeHost; announceChannelId: string | null; announceById: string | null }, remote: RemotePullRequest, before: string | null) {
+  if (!repository.announceChannelId || !repository.announceById || before === remote.status) return;
+  const verb = remote.status === "MERGED" ? "merged" : remote.status === "DECLINED" ? "declined" : before === null ? "opened" : null;
+  if (!verb) return;
+  const label = CODE_HOSTS[repository.provider].label;
+  const body = `Pull request #${remote.number} ${verb}: ${remote.title.slice(0, 200)}${remote.author ? ` by ${remote.author}` : ""}
+${remote.url}`;
+  try {
+    await sendMessage(repository.announceById, repository.announceChannelId, { body, clientId: `pr-${repository.id}-${remote.number}-${remote.status}` }, { viaApp: label });
+  } catch {
+    console.error(`Could not post the ${label} pull request update to its channel.`);
+  }
 }
