@@ -703,6 +703,28 @@ test("sign-in errors explain what went wrong", async () => {
   assert.match(authErrorMessage("SomethingNew"), /could not finish signing in/);
   for (const code of ["constructor", "__proto__", "toString"]) assert.match(authErrorMessage(code), /could not finish signing in/);
 });
+test("slash commands map to the actions they name", async () => {
+  const { parseSlashCommand, findInvitee } = await import("../src/features/chat/slash");
+  assert.deepEqual(parseSlashCommand("/away"), { kind: "away" });
+  assert.deepEqual(parseSlashCommand("/BACK"), { kind: "back" });
+  assert.deepEqual(parseSlashCommand("/status 🎉 Launch day"), { kind: "status", emoji: "🎉", text: "Launch day" });
+  assert.deepEqual(parseSlashCommand("/status 👍🏽 ok"), { kind: "status", emoji: "👍🏽", text: "ok" });
+  assert.deepEqual(parseSlashCommand("/status 1 thing"), { kind: "status", emoji: "", text: "1 thing" });
+  assert.deepEqual(parseSlashCommand("/status clear"), { kind: "clear-status" });
+  assert.deepEqual(parseSlashCommand("/invite @Asra Arshad"), { kind: "invite", name: "Asra Arshad" });
+  assert.equal(parseSlashCommand("/invite"), null);
+  assert.equal(parseSlashCommand("hello /away"), null);
+  assert.equal(parseSlashCommand("/shrug"), null);
+  const members = [
+    { user: { id: "1", name: "Asra Arshad", email: "asra@example.com" } },
+    { user: { id: "2", name: "Sarah", email: "s1@example.com" } },
+    { user: { id: "3", name: "Sarah", email: "s2@example.com" } },
+  ];
+  assert.equal(findInvitee(members, "asra arshad"), members[0]);
+  assert.equal(findInvitee(members, "S2@example.com"), members[2]);
+  assert.equal(findInvitee(members, "Sarah"), "ambiguous");
+  assert.equal(findInvitee(members, "Nobody"), null);
+});
 test("Bitbucket OAuth profile maps uuid and primary email", async () => {
   const { Bitbucket } = await import("../src/lib/bitbucket-provider");
   const provider = Bitbucket({ clientId: "id", clientSecret: "secret" });

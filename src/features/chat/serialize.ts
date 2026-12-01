@@ -9,6 +9,7 @@ export const messageInclude = {
   unfurls: true,
   poll: { include: { options: { include: { votes: { select: { userId: true } } }, orderBy: { position: "asc" as const } } } },
   _count: { select: { replies: true } },
+  forwardedFrom: { select: { createdAt: true, author: { select: { name: true } }, channel: { select: { name: true, type: true } } } },
 } satisfies Prisma.MessageInclude;
 
 export type StoredMessage = Prisma.MessageGetPayload<{ include: typeof messageInclude }>;
@@ -62,6 +63,11 @@ export function serializeStoredMessage(row: StoredMessage): ChatMessage {
     threadRootId: row.threadRootId,
     alsoInChannel: row.alsoInChannel,
     viaApp: row.viaApp || undefined,
+    forwardedFrom: row.forwardedFrom ? {
+      channelName: row.forwardedFrom.channel.type === "PUBLIC" ? row.forwardedFrom.channel.name : null,
+      authorName: row.forwardedFrom.author.name,
+      createdAt: row.forwardedFrom.createdAt.toISOString(),
+    } : null,
     clientId: row.clientId,
     editedAt: row.editedAt ? row.editedAt.toISOString() : null,
     deletedAt: row.deletedAt ? row.deletedAt.toISOString() : null,

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -31,6 +31,9 @@ import type { ChatMessage } from "@/lib/chat-types";
 import { messageOf, request } from "./client";
 import { DrivePicker, resumeDrivePicker } from "./DrivePicker";
 import { parseRemindCommand } from "@/lib/reminder-parse";
+import type { Account, PersonStatus } from "@/lib/account-types";
+import { CHANNEL_UPDATED, STATUS_CHANGED } from "@/lib/events";
+import { findInvitee, parseSlashCommand, type SlashCommand } from "./slash";
 import { CustomEmojiImg } from "./CustomEmoji";
 import styles from "./Chat.module.css";
 
@@ -73,6 +76,8 @@ export function RichComposer({
   const [showMentionMenu, setShowMentionMenu] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  // Confirms a slash command that changed something, such as "You are now away."
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [stagedFiles, setStagedFiles] = useState<{ id: string; fileName: string; size: number }[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -118,6 +123,20 @@ export function RichComposer({
     };
   }, [showAttachMenu]);
   const onSendRef = useRef<() => void>(() => {});
+  // Drafts (top-level composer only): saved a second after typing stops, restored when the conversation opens.
+  const draftReady = useRef(false);
+  const draftPending = useRef<{ timer: number; body: string } | null>(null);
+  const saveDraftNow = useCallback((body: string, keepalive = false) => {
+    void fetch(`/api/channels/${channelId}/draft`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }), keepalive }).catch(() => {});
+  }, [channelId]);
+  const scheduleDraftRef = useRef<(body: string) => void>(() => {});
+  useEffect(() => {
+    scheduleDraftRef.current = (body: string) => {
+      if (parentId || !draftReady.current) return;
+      if (draftPending.current) window.clearTimeout(draftPending.current.timer);
+      draftPending.current = { body, timer: window.setTimeout(() => { draftPending.current = null; saveDraftNow(body); }, 1000) };
+    };
+  }, [parentId, saveDraftNow]);
   const showMentionMenuRef = useRef(showMentionMenu);
   const onEditLastMessageRef = useRef(onEditLastMessage);
 
@@ -201,6 +220,7 @@ export function RichComposer({
     },
     onUpdate: ({ editor }) => {
       setEmpty(editor.isEmpty);
+      scheduleDraftRef.current(editor.isEmpty ? "" : JSON.stringify(editor.getJSON()));
       const text = editor.getText();
       if (text.trim()) {
         onTyping();
@@ -219,6 +239,26 @@ export function RichComposer({
       }
     },
   });
+
+  // Restore this conversation's draft, and save any unsaved typing when leaving it.
+  useEffect(() => {
+    if (!editor || parentId) return;
+    let cancelled = false;
+    draftReady.current = false;
+    request<{ body: string }>(`/api/channels/${channelId}/draft`)
+      .then(({ body }) => {
+        if (cancelled || !body || !editor.isEmpty) return;
+        try { editor.commands.setContent(JSON.parse(body)); } catch { editor.commands.setContent(body); }
+        setEmpty(editor.isEmpty);
+      })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) draftReady.current = true; });
+    return () => {
+      cancelled = true;
+      const pending = draftPending.current;
+      if (pending) { window.clearTimeout(pending.timer); draftPending.current = null; saveDraftNow(pending.body, true); }
+    };
+  }, [editor, channelId, parentId, saveDraftNow]);
 
   function insertMention(label: string) {
     if (!editor) return;
@@ -285,6 +325,7 @@ export function RichComposer({
     if (!editor || disabled || busy) return;
     const text = editor.getText().trim();
     if (!text && !stagedFiles.length) return;
+    setNotice("");
 
     const reminder = parseRemindCommand(text);
     if (reminder) {
@@ -298,6 +339,22 @@ export function RichComposer({
         setError("");
       } catch (err) {
         setError(messageOf(err));
+      }
+      return;
+    }
+
+    const command = parseSlashCommand(text);
+    if (command) {
+      setBusy(true); // a second Enter while the command runs must not repeat it
+      try {
+        setNotice(await runCommand(command));
+        editor.commands.clearContent();
+        setEmpty(true);
+        setError("");
+      } catch (err) {
+        setError(messageOf(err));
+      } finally {
+        setBusy(false);
       }
       return;
     }
@@ -408,6 +465,39 @@ export function RichComposer({
     }
   };
 
+  // Each command calls an API Synk already has, so the server applies its usual permission checks.
+  async function runCommand(command: SlashCommand): Promise<string> {
+    if (command.kind === "away" || command.kind === "back" || command.kind === "status" || command.kind === "clear-status") {
+      const { account } = await request<{ account: Account & { status: PersonStatus } }>("/api/me");
+      const current = account.status;
+      const body = command.kind === "away" || command.kind === "back"
+        ? { text: current.text, emoji: current.emoji, expiresAt: current.expiresAt, away: command.kind === "away" }
+        : command.kind === "status"
+          ? { text: command.text, emoji: command.emoji, expiresAt: null, away: current.away }
+          : { text: "", emoji: "", expiresAt: null, away: current.away };
+      const result = await request<{ status: PersonStatus }>("/api/me/status", { method: "PUT", body: JSON.stringify(body) });
+      window.dispatchEvent(new CustomEvent(STATUS_CHANGED, { detail: { userId: account.id, status: result.status } }));
+      if (command.kind === "away") return "You are now away.";
+      if (command.kind === "back") return "You are back.";
+      return command.kind === "status" ? "Status updated." : "Status cleared.";
+    }
+    if (command.kind === "mute" || command.kind === "unmute") {
+      const result = await request<{ muted: boolean }>(`/api/channels/${channelId}/mute`, { method: "PUT", body: JSON.stringify({ muted: command.kind === "mute" }) });
+      window.dispatchEvent(new CustomEvent(CHANNEL_UPDATED, { detail: { channelId, muted: result.muted } }));
+      return result.muted ? "Muted. Only mentions of you will alert you here." : "Unmuted.";
+    }
+    if (command.kind === "leave") {
+      await request(`/api/channels/${channelId}/leave`, { method: "POST", body: "{}" });
+      window.dispatchEvent(new CustomEvent(CHANNEL_UPDATED, { detail: { channelId, left: true } }));
+      return "You left the conversation.";
+    }
+    const invitee = findInvitee(workspaceMembers, command.name);
+    if (invitee === "ambiguous") throw new Error(`More than one person is called ${command.name}. Use their email address instead.`);
+    if (!invitee) throw new Error(`No one in this workspace is called ${command.name}.`);
+    await request(`/api/channels/${channelId}/members`, { method: "POST", body: JSON.stringify({ userId: invitee.user.id }) });
+    return `Added ${invitee.user.name ?? invitee.user.email} to the conversation.`;
+  }
+
   useEffect(() => {
     onSendRef.current = handleSend;
   });
@@ -416,6 +506,7 @@ export function RichComposer({
 
   return (
     <div className={styles.composer}>
+      {notice && !error && <p role="status" className={styles.actionNote}>{notice}</p>}
       {error && (
         <p role="alert" className={styles.error}>
           <span>{error}</span>
