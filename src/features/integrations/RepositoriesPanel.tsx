@@ -7,6 +7,7 @@ import { Button } from "@/components/Primitives";
 import { messageOf, request } from "@/lib/client-http";
 import { CODE_HOSTS, type CodeHost, type HostConnection, type LinkedRepository, type RemoteRepository, type SyncResult } from "@/lib/code-host-types";
 import type { ProjectSummary } from "@/lib/ticket-types";
+import type { ChannelSummary } from "@/lib/chat-types";
 import styles from "@/features/tickets/Tracker.module.css";
 
 // GitHub grants repository access only when the sign-in asks for it; Bitbucket's access is set on its OAuth consumer.
@@ -19,6 +20,15 @@ export default function RepositoriesPanel({ project }: { project: ProjectSummary
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  // Channels you are in, for "Post updates to". Only loaded for admins, who are the ones who can choose.
+  const [channels, setChannels] = useState<ChannelSummary[]>([]);
+  const admin = Boolean(repositories?.some(repository => repository.webhook));
+  useEffect(() => {
+    if (!admin) return;
+    request<{ channels: ChannelSummary[] }>(`/api/workspaces/${project.workspaceId}/channels`)
+      .then(result => setChannels(result.channels.filter(channel => channel.joined && !channel.archived && (channel.type === "PUBLIC" || channel.type === "PRIVATE"))))
+      .catch(() => {});
+  }, [admin, project.workspaceId]);
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([
@@ -38,6 +48,11 @@ export default function RepositoriesPanel({ project }: { project: ProjectSummary
     const refreshed = await request<{ repositories: LinkedRepository[] }>(`/api/projects/${project.id}/repositories`);
     setRepositories(refreshed.repositories);
     return `Checked ${result.scanned} pull ${result.scanned === 1 ? "request" : "requests"} in ${repository.fullName}; ${result.linked} newly attached to tickets.`;
+  });
+  const announce = (repository: LinkedRepository, channelId: string) => run(repository.id, async () => {
+    const result = await request<{ repository: LinkedRepository }>(`/api/repositories/${repository.id}`, { method: "PATCH", body: JSON.stringify({ channelId: channelId || null }) });
+    setRepositories(current => current?.map(item => (item.id === repository.id ? result.repository : item)) ?? null);
+    return result.repository.announceChannel ? `Pull request updates from ${repository.fullName} will be posted in #${result.repository.announceChannel.name}.` : `Pull request updates from ${repository.fullName} are no longer posted.`;
   });
   const unlink = (repository: LinkedRepository) => {
     if (!window.confirm(`Unlink ${repository.fullName}? Its pull requests are removed from this project's tickets. The repository itself is not changed.`)) return;
@@ -63,6 +78,13 @@ export default function RepositoriesPanel({ project }: { project: ProjectSummary
       </span>
       <Button disabled={busy === repository.id} onClick={() => void sync(repository)}><RefreshCw size={15} /> {busy === repository.id ? "Working…" : "Sync now"}</Button>
       <Button variant="quiet" className={styles.danger} disabled={busy === repository.id} onClick={() => unlink(repository)}><Trash2 size={15} /> Unlink</Button>
+      {repository.webhook && <label className={styles.filter}>Post updates to
+        <select value={repository.announceChannel?.id ?? ""} disabled={busy === repository.id} onChange={event => void announce(repository, event.target.value)}>
+          <option value="">Nowhere</option>
+          {channels.map(channel => <option key={channel.id} value={channel.id}>#{channel.name}</option>)}
+          {repository.announceChannel && !channels.some(channel => channel.id === repository.announceChannel!.id) && <option value={repository.announceChannel.id}>#{repository.announceChannel.name}</option>}
+        </select>
+      </label>}
       {repository.webhook && <details className={styles.webhook}>
         <summary>Set up live updates (webhook)</summary>
         <p>Without a webhook, pull requests update when someone presses Sync now. To update them as they change, add a webhook in the repository&apos;s settings on {CODE_HOSTS[repository.provider].label}, for pull request events, with content type <code>application/json</code>. The address must be reachable from the internet.</p>

@@ -1,5 +1,5 @@
 // Shapes shared by the account API, the settings page and the profile menu.
-export type NotificationPreferences = { assigned: boolean; comments: boolean; mentions: boolean; replies: boolean; reactions: boolean };
+export type NotificationPreferences = { assigned: boolean; comments: boolean; mentions: boolean; replies: boolean; reactions: boolean; missedEmail: boolean };
 // Profile details teammates see. `image` is an uploaded photo or the one from Google, GitHub or Bitbucket.
 export type ProfileDetails = { title: string; phone: string; location: string; timezone: string; pronouns: string; image: string | null };
 // A status that has passed its expiry is reported as empty.
@@ -14,6 +14,10 @@ export type Account = {
   hasPassword: boolean;
   providers: string[];
   notifications: NotificationPreferences;
+  // Words that alert this person when posted in their channels.
+  alertKeywords: string[];
+  // Daily quiet hours as 24-hour times in the person's time zone, or null when off.
+  quietHours: { from: string; to: string } | null;
   profile: ProfileDetails;
   status: PersonStatus;
   // Notifications are paused (snoozed or in focus mode) until this time, if set.

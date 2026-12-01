@@ -6,6 +6,8 @@ import { realtime } from "../../lib/realtime";
 import { requireWorkspace } from "../../lib/permissions";
 import { idSchema, passwordChangeSchema, pauseSchema, profileUpdateSchema, statusSchema } from "../../lib/validation";
 import { revokeProjectAccess } from "../projects/service";
+import { normalizeKeywords } from "../notifications/keywords";
+import { formatClock, parseClock } from "../notifications/quiet-hours";
 import type { Account, PersonStatus } from "../../lib/account-types";
 
 // An uploaded photo wins over the one from a sign-in provider. The key in the address makes a new upload show at once.
@@ -30,7 +32,7 @@ export async function getAccount(userId: string, currentSessionId: string): Prom
       where: { id: userId },
       select: {
         id: true, name: true, email: true, createdAt: true, passwordHash: true, accounts: { select: { provider: true } },
-        notifyAssigned: true, notifyComments: true, notifyMentions: true, notifyReplies: true, notifyReactions: true,
+        notifyAssigned: true, notifyComments: true, notifyMentions: true, notifyReplies: true, notifyReactions: true, emailMissed: true, alertKeywords: true, quietFrom: true, quietTo: true,
         ...profileFields, ...statusFields, notificationsPausedUntil: true, totpSecret: true,
       },
     }),
@@ -44,7 +46,9 @@ export async function getAccount(userId: string, currentSessionId: string): Prom
     id: user.id, name: user.name ?? "", email: user.email, createdAt: user.createdAt.toISOString(),
     hasPassword: Boolean(user.passwordHash),
     providers: [...new Set(user.accounts.map(account => PROVIDER_NAMES[account.provider] ?? account.provider))],
-    notifications: { assigned: user.notifyAssigned, comments: user.notifyComments, mentions: user.notifyMentions, replies: user.notifyReplies, reactions: user.notifyReactions },
+    notifications: { assigned: user.notifyAssigned, comments: user.notifyComments, mentions: user.notifyMentions, replies: user.notifyReplies, reactions: user.notifyReactions, missedEmail: user.emailMissed },
+    alertKeywords: user.alertKeywords,
+    quietHours: user.quietFrom !== null && user.quietTo !== null ? { from: formatClock(user.quietFrom), to: formatClock(user.quietTo) } : null,
     profile: { title: user.title, phone: user.phone, location: user.location, timezone: user.timezone, pronouns: user.pronouns, image: avatarUrl(user) },
     status: currentStatus(user),
     notificationsPausedUntil: user.notificationsPausedUntil && user.notificationsPausedUntil > new Date() ? user.notificationsPausedUntil.toISOString() : null,
@@ -58,7 +62,7 @@ export async function getAccount(userId: string, currentSessionId: string): Prom
 }
 
 export async function updateProfile(userId: string, input: unknown) {
-  const { name, notifications, title, phone, location, timezone, pronouns, setupDone } = profileUpdateSchema.parse(input);
+  const { name, notifications, title, phone, location, timezone, pronouns, setupDone, alertKeywords, quietHours } = profileUpdateSchema.parse(input);
   await db.user.update({
     where: { id: userId },
     data: {
@@ -74,6 +78,9 @@ export async function updateProfile(userId: string, input: unknown) {
       ...(notifications?.assigned !== undefined && { notifyAssigned: notifications.assigned }),
       ...(notifications?.comments !== undefined && { notifyComments: notifications.comments }),
       ...(notifications?.mentions !== undefined && { notifyMentions: notifications.mentions }),
+      ...(notifications?.missedEmail !== undefined && { emailMissed: notifications.missedEmail }),
+      ...(alertKeywords !== undefined && { alertKeywords: normalizeKeywords(alertKeywords) }),
+      ...(quietHours !== undefined && { quietFrom: quietHours ? parseClock(quietHours.from) : null, quietTo: quietHours ? parseClock(quietHours.to) : null }),
     },
   });
   return { updated: true };

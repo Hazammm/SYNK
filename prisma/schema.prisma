@@ -36,6 +36,10 @@ model User {
   notifyMentions           Boolean              @default(true)
   notifyReplies            Boolean              @default(true)
   notifyReactions          Boolean              @default(true)
+  // Words that alert this person when someone posts them in a channel they are in.
+  alertKeywords            String[]             @default([])
+  // Email mentions and direct messages left unread for a while.
+  emailMissed              Boolean              @default(true)
   // Profile shown to teammates.
   title                    String               @default("")
   phone                    String               @default("")
@@ -52,6 +56,9 @@ model User {
   away                     Boolean              @default(false)
   // Notifications are paused (snoozed, focus mode) until this time.
   notificationsPausedUntil DateTime?
+  // Daily quiet hours in the person's time zone, as minutes after midnight. Both null when off.
+  quietFrom                Int?
+  quietTo                  Int?
   usePurpose               String               @default("")
   // Two-factor sign-in: the secret is stored encrypted; recovery codes as SHA-256 hashes.
   totpSecret               String?
@@ -88,6 +95,7 @@ model User {
   repositories             Repository[]
   savedMessages            SavedMessage[]
   drafts                   Draft[]
+  announcedRepositories    Repository[]         @relation("RepositoryAnnouncer")
   uploadedEmoji            CustomEmoji[]
   groupMemberships         UserGroupMember[]
   createdGroups            UserGroup[]          @relation("UserGroupCreator")
@@ -95,6 +103,7 @@ model User {
   reminders                Reminder[]
   pollVotes                PollVote[]
   createdWebhooks          IncomingWebhook[]    @relation("WebhookCreator")
+  auditEntries             AuditLog[]
 }
 
 enum TicketPriority {
@@ -127,6 +136,7 @@ enum NotificationType {
   CHAT_MENTION
   CHAT_REPLY
   CHAT_REACTION
+  CHAT_KEYWORD
 }
 
 enum InvitePolicy {
@@ -220,6 +230,7 @@ model Workspace {
   customEmoji          CustomEmoji[]
   userGroups           UserGroup[]
   incomingWebhooks     IncomingWebhook[]
+  auditLog             AuditLog[]
   scheduledMessages    ScheduledMessage[]
   reminders            Reminder[]
 }
@@ -290,6 +301,7 @@ model Channel {
   members            ChannelMember[]
   messages           Message[]
   drafts             Draft[]
+  announcedRepositories Repository[]
   pins               Pin[]
   scheduledMessages  ScheduledMessage[]
   incomingWebhooks   IncomingWebhook[]
@@ -555,6 +567,8 @@ model Notification {
   messageId   String?
   commentId   String?
   readAt      DateTime?
+  // Set when the alert was included in a "you missed" email, so it is only emailed once.
+  emailedAt   DateTime?
   createdAt   DateTime         @default(now())
   recipient   User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   actor       User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
@@ -683,9 +697,14 @@ model Repository {
   webhookSecret String
   // Whose code-host sign-in is used to read the repository.
   connectedById String?
+  // Pull request opened, merged and declined events are posted here, in the name of whoever chose the channel.
+  announceChannelId String?
+  announceById      String?
   createdAt     DateTime      @default(now())
   project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   connectedBy   User?         @relation(fields: [connectedById], references: [id], onDelete: SetNull)
+  announceChannel Channel?    @relation(fields: [announceChannelId], references: [id], onDelete: SetNull)
+  announceBy      User?       @relation("RepositoryAnnouncer", fields: [announceById], references: [id], onDelete: SetNull)
   pullRequests  PullRequest[]
 
   @@unique([projectId, provider, fullName])
@@ -891,4 +910,18 @@ model IncomingWebhook {
   createdBy   User      @relation("WebhookCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([workspaceId])
+}
+
+// Who changed what in a workspace's administration: members, invites, settings, channels, projects and apps.
+model AuditLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  actorId     String?
+  action      String
+  target      String
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor       User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
 }

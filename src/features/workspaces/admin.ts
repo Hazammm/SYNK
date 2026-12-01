@@ -3,6 +3,7 @@ import { db } from "../../lib/db";
 import { requireWorkspace } from "../../lib/permissions";
 import { extractPlainText } from "../../lib/validation";
 import { parseEmailDomains } from "../../lib/join-policy";
+import { audit } from "../audit/service";
 
 export const workspaceSettingsSchema = z.object({
   name: z.string().trim().min(1).max(80).optional(),
@@ -28,7 +29,10 @@ export async function updateWorkspaceSettings(userId: string, workspaceId: strin
     ...(update.allowedEmailDomains !== undefined && { allowedEmailDomains: parseEmailDomains(update.allowedEmailDomains) }),
     ...(update.requireGoogleSignIn !== undefined && { requireGoogleSignIn: update.requireGoogleSignIn }),
   };
-  return db.workspace.update({ where: { id: workspaceId }, data, select: settingsSelect });
+  const updated = await db.workspace.update({ where: { id: workspaceId }, data, select: settingsSelect });
+  const labels = { name: "name", invitePolicy: "who can invite", allowedEmailDomains: "allowed email domains", requireGoogleSignIn: "Google sign-in rule" };
+  await audit({ workspaceId, actorId: userId, action: "workspace.settings", target: `Changed ${Object.keys(data).map(key => labels[key as keyof typeof labels]).join(", ")}` });
+  return updated;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -72,6 +76,7 @@ const EXPORT_LIMIT = 50_000;
 // Private channels and direct messages are left out, as in Slack's standard export.
 export async function exportWorkspace(userId: string, workspaceId: string) {
   await requireWorkspace(userId, workspaceId, "workspace:manage");
+  await audit({ workspaceId, actorId: userId, action: "workspace.exported", target: "Downloaded the data export" });
   const [workspace, members, channels, messages, projects] = await Promise.all([
     db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { id: true, name: true, createdAt: true } }),
     db.membership.findMany({ where: { workspaceId }, orderBy: { createdAt: "asc" }, select: { role: true, createdAt: true, user: { select: { id: true, name: true, email: true, title: true } } } }),
