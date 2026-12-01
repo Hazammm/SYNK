@@ -725,6 +725,19 @@ test("slash commands map to the actions they name", async () => {
   assert.equal(findInvitee(members, "Sarah"), "ambiguous");
   assert.equal(findInvitee(members, "Nobody"), null);
 });
+test("keyword alerts match whole words, ignoring case", async () => {
+  const { matchKeyword, normalizeKeywords } = await import("../src/features/notifications/keywords");
+  assert.deepEqual(normalizeKeywords(["  Deploy ", "deploy", "x", "API", "release  notes", "a".repeat(41)]), ["deploy", "api", "release notes"]);
+  assert.equal(normalizeKeywords(Array.from({ length: 15 }, (_, i) => `word${i}`)).length, 10);
+  assert.equal(matchKeyword("Deploy at 5pm", ["deploy"]), "deploy");
+  assert.equal(matchKeyword("Our capital plan", ["api"]), null); // not inside another word
+  assert.equal(matchKeyword("New API docs", ["api"]), "api");
+  assert.equal(matchKeyword("See the release notes!", ["release notes"]), "release notes");
+  assert.equal(matchKeyword("version axb", ["a.b"]), null); // punctuation is matched literally, not as a pattern
+  assert.equal(matchKeyword("release a.b is out", ["a.b"]), "a.b");
+  assert.equal(matchKeyword("Ship SYN-12 today", ["syn-12"]), "syn-12");
+  assert.equal(matchKeyword("nothing here", []), null);
+});
 test("Bitbucket OAuth profile maps uuid and primary email", async () => {
   const { Bitbucket } = await import("../src/lib/bitbucket-provider");
   const provider = Bitbucket({ clientId: "id", clientSecret: "secret" });
