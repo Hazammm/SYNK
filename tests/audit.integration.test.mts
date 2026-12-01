@@ -88,7 +88,7 @@ test("retention deletes old messages, unless the workspace is on legal hold", as
   assert.equal(await exists(old.id), true); // no retention set: kept forever
 
   await updateWorkspaceSettings(admin, workspaceId, { messageRetentionDays: 30, legalHold: true });
-  const settings = await getWorkspaceSettings(admin, workspaceId);
+  const settings = await getWorkspaceSettings(admin, workspaceId) as { messageRetentionDays: number | null; legalHold: boolean }; // admins see both
   assert.deepEqual([settings.messageRetentionDays, settings.legalHold], [30, true]);
   assert.equal((await latest()).target, "Changed message retention to 30 days, legal hold on");
   await applyRetention();
