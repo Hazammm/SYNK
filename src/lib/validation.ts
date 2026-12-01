@@ -295,7 +295,15 @@ export const profileUpdateSchema = z.object({
   setupDone: z.literal(true).optional(),
   notifications: z.object({
     assigned: z.boolean().optional(), comments: z.boolean().optional(), mentions: z.boolean().optional(), replies: z.boolean().optional(), reactions: z.boolean().optional(),
+    missedEmail: z.boolean().optional(),
   }).strict().optional(),
+  // Words that alert you when posted in your channels; normalised and capped at 10 by the service.
+  alertKeywords: z.array(z.string().max(40, "Keywords can be up to 40 characters.")).max(20).optional(),
+  // Daily quiet hours as 24-hour times ("22:00" to "08:00"), or null to turn them off.
+  quietHours: z.object({
+    from: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a 24-hour time such as 22:00."),
+    to: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a 24-hour time such as 08:00."),
+  }).strict().refine(hours => hours.from !== hours.to, "Quiet hours need different start and end times.").nullable().optional(),
 }).strict().refine(update => Object.entries(update).some(([key, value]) => value !== undefined && (key !== "notifications" || Object.keys(value as object).length > 0)), "Nothing to update.");
 // Forwarding a message: where it goes, and a client ID so a retried request does not post it twice.
 export const forwardSchema = z.object({ channelId: idSchema, clientId: z.string().min(1).max(100) }).strict();

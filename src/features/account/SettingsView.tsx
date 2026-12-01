@@ -73,7 +73,7 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
         {account && <>
           {section === "profile" && <ProfileDetails account={account} onSaved={reload} />}
           {section === "status" && <StatusSettings account={account} onSaved={reload} />}
-          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><DesktopNotifications /></>}
+          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><QuietHours account={account} onSaved={reload} /><DesktopNotifications /></>}
           {section === "appearance" && <Appearance />}
           {section === "security" && <><Security account={account} onChanged={reload} /><TwoFactor account={account} onChanged={reload} /></>}
           {section === "workspaces" && <Workspaces account={account} onChanged={reload} />}
@@ -93,6 +93,7 @@ const NOTIFICATION_OPTIONS: { key: keyof NotificationPreferences; label: string;
   { key: "mentions", label: "Mentions and direct messages", description: "When someone @mentions you in chat or on a ticket, or sends you a direct message." },
   { key: "replies", label: "Thread replies", description: "When someone replies to a thread you started or replied in." },
   { key: "reactions", label: "Reactions", description: "When someone reacts to your message." },
+  { key: "missedEmail", label: "Email me what I missed", description: "Mentions and direct messages still unread after 10 minutes are sent to your email address, once." },
 ];
 
 function Notifications({ account, onSaved }: { account: Account; onSaved: () => void }) {
@@ -113,6 +114,49 @@ function Notifications({ account, onSaved }: { account: Account; onSaved: () => 
       <label><span><strong>{option.label}</strong><small>{option.description}</small></span>
         <input type="checkbox" role="switch" checked={prefs[option.key]} disabled={busy} onChange={event => toggle(option.key, event.target.checked)} /></label>
     </li>)}</ul>
+    {feedback}
+  </Section>;
+}
+
+// Words that alert you when someone posts them in a channel you are in, written as a comma-separated list.
+function KeywordAlerts({ account, onSaved }: { account: Account; onSaved: () => void }) {
+  const [text, setText] = useState(account.alertKeywords.join(", "));
+  const { busy, run, feedback } = useSaving();
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      const alertKeywords = text.split(",").map(word => word.trim()).filter(Boolean);
+      await request("/api/me", { method: "PATCH", body: JSON.stringify({ alertKeywords }) });
+      onSaved();
+      return alertKeywords.length ? "Keyword alerts saved." : "Keyword alerts turned off.";
+    });
+  };
+  return <Section title="Keyword alerts" description="Get an alert when someone posts one of these words in a channel you are in. Up to 10 words, separated by commas. Muted channels are skipped.">
+    <form className={styles.form} onSubmit={save}>
+      <label>Words<Input value={text} maxLength={400} placeholder="deploy, outage, SYN-12" onChange={event => setText(event.target.value)} /></label>
+      <Button variant="primary" disabled={busy}>Save keywords</Button>
+    </form>
+    {feedback}
+  </Section>;
+}
+
+// A daily window when alerts are kept but do not pop up, in the time zone set on your profile.
+function QuietHours({ account, onSaved }: { account: Account; onSaved: () => void }) {
+  const [from, setFrom] = useState(account.quietHours?.from ?? "22:00");
+  const [to, setTo] = useState(account.quietHours?.to ?? "08:00");
+  const { busy, run, feedback } = useSaving();
+  const save = (quietHours: { from: string; to: string } | null) => void run(async () => {
+    await request("/api/me", { method: "PATCH", body: JSON.stringify({ quietHours }) });
+    onSaved();
+    return quietHours ? `Quiet hours set from ${quietHours.from} to ${quietHours.to}.` : "Quiet hours turned off.";
+  });
+  return <Section title="Quiet hours" description={`Every day between these times, alerts are kept in your list but nothing pops up. Times are in ${account.profile.timezone || "this server's time zone"}.`}>
+    <form className={styles.form} onSubmit={event => { event.preventDefault(); save({ from, to }); }}>
+      <label>From<Input type="time" required value={from} onChange={event => setFrom(event.target.value)} /></label>
+      <label>To<Input type="time" required value={to} onChange={event => setTo(event.target.value)} /></label>
+      <Button variant="primary" disabled={busy}>Save quiet hours</Button>
+      {account.quietHours && <Button type="button" variant="quiet" disabled={busy} onClick={() => save(null)}>Turn off</Button>}
+    </form>
     {feedback}
   </Section>;
 }
