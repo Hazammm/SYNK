@@ -157,5 +157,7 @@ export const INLINE_ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/gif", 
 type Person = { id: string; name: string | null; image: string | null };
 // A message saved for later, with where it was posted.
 export type SavedItem = { messageId: string; channelId: string; threadRootId: string | null; place: string; author: Person; snippet: string; sentAt: string; savedAt: string };
+// A conversation with text you have not sent yet.
+export type DraftItem = { channelId: string; place: string; snippet: string; body: string; updatedAt: string };
 // A thread in the Threads inbox.
 export type ThreadSummary = { rootId: string; channelId: string; place: string; author: Person; snippet: string; replyCount: number; lastReply: { author: Person; snippet: string; at: string } };
