@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Archive, Bookmark, BookmarkCheck, Clock3, Forward, Hash, Link2, Lock, MailOpen, Megaphone, MessagesSquare, X } from "lucide-react";
+import { Archive, Bookmark, BookmarkCheck, Clock3, FilePen, Forward, Hash, Link2, Lock, MailOpen, Megaphone, MessagesSquare, X } from "lucide-react";
 import { Avatar, Button, Input, SkeletonList } from "@/components/Primitives";
 import Modal from "@/components/Modal";
 import { initialsOf } from "@/components/ProfileMenu";
-import type { ChannelSummary, ChatMessage, SavedItem, ThreadSummary } from "@/lib/chat-types";
+import type { ChannelSummary, ChatMessage, DraftItem, SavedItem, ThreadSummary } from "@/lib/chat-types";
 import { messageOf, request } from "./client";
 import styles from "./Chat.module.css";
 
@@ -201,6 +201,34 @@ export function SavedList({ workspaceId, onOpen }: { workspaceId: string; onOpen
         <span className={styles.listRow}><Avatar small initials={initialsOf(item.author.name ?? "")} src={item.author.image} /><span><strong>{item.author.name ?? "Member"}</strong> {item.snippet}</span></span>
       </button>
       <Button variant="quiet" aria-label={`Remove “${item.snippet.slice(0, 40)}” from saved items`} onClick={() => void unsave(item)}>Remove</Button>
+    </li>)}</ul>
+  </section>;
+}
+
+// Conversations where you started typing and have not sent yet. Opening one puts the draft back in the composer.
+export function DraftsList({ workspaceId, onOpen }: { workspaceId: string; onOpen: (channelId: string) => void }) {
+  const [items, setItems] = useState<DraftItem[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    request<{ drafts: DraftItem[] }>(`/api/workspaces/${workspaceId}/drafts`).then(result => setItems(result.drafts)).catch(cause => setError(messageOf(cause)));
+  }, [workspaceId]);
+  const discard = async (item: DraftItem) => {
+    try {
+      await request(`/api/channels/${item.channelId}/draft`, { method: "PUT", body: JSON.stringify({ body: "" }) });
+      setItems(current => current?.filter(other => other.channelId !== item.channelId) ?? null);
+    } catch (cause) { setError(messageOf(cause)); }
+  };
+  return <section className={styles.listView} aria-label="Drafts">
+    <header><FilePen size={18} aria-hidden="true" /><h2>Drafts</h2><p>Messages you started and have not sent.</p></header>
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {!items && !error && <SkeletonList label="Loading drafts…" height={56} />}
+    {items && !items.length && <div className={styles.empty}><FilePen aria-hidden="true" /><h3>No drafts</h3><p>Anything you type and leave unsent is kept here, so you can finish it later.</p></div>}
+    <ul>{items?.map(item => <li key={item.channelId} className={styles.listItem}>
+      <button type="button" onClick={() => onOpen(item.channelId)}>
+        <span className={styles.listPlace}>{item.place} · {when(item.updatedAt)}</span>
+        <span className={styles.listRow}><span>{item.snippet}</span></span>
+      </button>
+      <Button variant="quiet" aria-label={`Discard the draft in ${item.place}`} onClick={() => void discard(item)}>Discard</Button>
     </li>)}</ul>
   </section>;
 }
