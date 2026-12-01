@@ -13,7 +13,7 @@ import { realtime } from "./realtime";
 import { encryptGoogleProfile } from "./google-profile-cookie";
 import { checkSecondFactor } from "../features/account/two-factor";
 
-const maxAge = 7 * 24 * 60 * 60;
+export const maxAge = 7 * 24 * 60 * 60;
 const LOGIN_WINDOW_MS = 5 * 60_000;
 
 /**
