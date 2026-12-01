@@ -15,6 +15,8 @@ export type RemoteRepository = { fullName: string; url: string; isPrivate: boole
 export type LinkedRepository = {
   id: string; provider: CodeHost; fullName: string; url: string; connectedBy: string | null; pullRequestCount: number;
   webhook: { url: string; secret: string } | null;
+  // The channel pull request updates are posted to, if one is set.
+  announceChannel: { id: string; name: string } | null;
 };
 export type TicketPullRequest = {
   id: string; number: number; title: string; url: string; status: PullRequestStatus; branch: string; author: string | null;
