@@ -2,7 +2,7 @@ import { requireUser } from "@/lib/session";
 import { api, AppError } from "@/lib/errors";
 import { assertSameOrigin } from "@/lib/http";
 import { rateLimit } from "@/lib/rate-limit";
-import { MAX_ATTACHMENT_SIZE_BYTES, saveAttachment } from "@/lib/attachments";
+import { MAX_ATTACHMENT_SIZE_BYTES, saveAttachment, TOO_LARGE } from "@/lib/attachments";
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   return api(async () => {
@@ -10,7 +10,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     assertSameOrigin(request);
     rateLimit(`upload:${user.id}`, 30);
     // Refuse oversized uploads before reading the body into memory.
-    if (Number(request.headers.get("content-length") ?? 0) > MAX_ATTACHMENT_SIZE_BYTES + 64 * 1024) throw new AppError(413, "File exceeds maximum size limit of 10MB.");
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_ATTACHMENT_SIZE_BYTES + 64 * 1024) throw new AppError(413, TOO_LARGE);
     const { id: workspaceId } = await context.params;
 
     const formData = await request.formData();
