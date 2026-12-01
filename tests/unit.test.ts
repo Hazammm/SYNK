@@ -757,6 +757,21 @@ test("quiet hours follow the person's time zone and can cross midnight", async (
   assert.equal(inQuietHours(at("2026-12-01T12:30:00Z"), null, null, "Europe/London"), false);
   assert.equal(inQuietHours(at("2026-12-01T12:30:00Z"), 720, 780, "Not/AZone"), inQuietHours(at("2026-12-01T12:30:00Z"), 720, 780, ""));
 });
+test("the app directory says which integrations this server has set up", async () => {
+  const { appDirectory } = await import("../src/features/apps/directory");
+  const keys = ["GITHUB_ID", "GITHUB_SECRET", "BITBUCKET_ID", "BITBUCKET_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "AI_SERVICE_URL", "AI_SERVICE_SECRET", "MAILTRAP_API_TOKEN", "MAIL_FROM", "MAILTRAP_HOST"] as const;
+  const saved = keys.map(key => [key, process.env[key]] as const);
+  try {
+    for (const key of keys) Reflect.deleteProperty(process.env, key);
+    const ready = () => Object.fromEntries(appDirectory().map(app => [app.id, app.ready]));
+    assert.deepEqual(ready(), { webhooks: true, github: false, bitbucket: false, drive: false, ai: false, email: false, install: true });
+    Object.assign(process.env, { GITHUB_ID: "id", GITHUB_SECRET: "secret", AI_SERVICE_URL: "http://127.0.0.1:8000", AI_SERVICE_SECRET: "x".repeat(32), MAILTRAP_API_TOKEN: "t", MAIL_FROM: "a@b.test" });
+    assert.deepEqual(ready(), { webhooks: true, github: true, bitbucket: false, drive: false, ai: true, email: true, install: true });
+    assert.equal(JSON.stringify(appDirectory()).includes("secret"), false); // only ready or not, never the values
+  } finally {
+    for (const [key, value] of saved) { if (value === undefined) Reflect.deleteProperty(process.env, key); else process.env[key] = value; }
+  }
+});
 test("Bitbucket OAuth profile maps uuid and primary email", async () => {
   const { Bitbucket } = await import("../src/lib/bitbucket-provider");
   const provider = Bitbucket({ clientId: "id", clientSecret: "secret" });
