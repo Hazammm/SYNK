@@ -323,6 +323,10 @@ test("search_workspace: finds tickets, pages and messages the caller can see, an
   const forAdmin = await search(admin, "login");
   assert.deepEqual(results(forAdmin).map(result => result.type).sort(), ["doc", "message", "message", "ticket"]);
   assert.match(forAdmin.summary, /^Found 1 ticket, 1 page, 2 messages matching “login”\.$/);
+  const links = (forAdmin as unknown as { data: { results: { type: string; url: string }[] } }).data.results;
+  const messageLinks = links.filter(result => result.type === "message").map(result => result.url);
+  assert.equal(messageLinks.length, 2);
+  assert.ok(messageLinks.every(url => url.startsWith(`/w/${workspaceId}/chat/`) && url.includes("?message="))); // the model can link what it quotes
 
   // Sarah Khan can open the project but has not joined the private channel.
   const forKhan = results(await search(khan, "login"));
