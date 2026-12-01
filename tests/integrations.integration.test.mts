@@ -13,8 +13,9 @@ const { createProject, getProject, setProjectAccess } = await import("../src/fea
 const { createTicket, deleteTicket } = await import("../src/features/tickets/service");
 const {
   linkPullRequest, linkRepository, listConnections, listPullRequests, listRemoteRepositories, listRepositories,
-  receiveWebhook, syncRepository, unlinkPullRequest, unlinkRepository,
+  receiveWebhook, setAnnounceChannel, syncRepository, unlinkPullRequest, unlinkRepository,
 } = await import("../src/features/integrations/service");
+const { createChannel, listChannels, listMessages } = await import("../src/features/chat/service");
 
 // writer: WRITE. reader: READ. bystander: workspace member without project access.
 let admin: string, writer: string, reader: string, bystander: string;
@@ -179,6 +180,41 @@ test("webhooks: a signed delivery updates the ticket; anything unsigned or unkno
 
   // Other events are acknowledged without being checked or acted on.
   assert.deepEqual(await receiveWebhook("GITHUB", headers("{}", "anything", "ping"), "{}"), { ok: true, updated: 0 });
+});
+
+test("pull request updates are posted to the chosen channel, once per change", async () => {
+  const delivery = (pull: Pull) => JSON.stringify({ action: "opened", pull_request: githubPull(pull), repository: { full_name: "acme/app" } });
+  const headers = (body: string) => new Headers({ "x-github-event": "pull_request", "x-hub-signature-256": `sha256=${createHmac("sha256", secret).update(body).digest("hex")}` });
+  const generalId = (await listChannels(admin, workspaceId)).find(channel => channel.isDefault)!.id;
+  const posted = async () => (await listMessages(admin, generalId, {})).messages.filter(message => message.viaApp === "GitHub").map(message => message.body.split("\n")[0]);
+
+  // Only workspace admins choose, only channels they are in, in this workspace.
+  await rejects(setAnnounceChannel(writer, repositoryId, { channelId: generalId }), 403);
+  const secretRoom = await createChannel(writer, workspaceId, { name: `dev-${randomUUID().slice(0, 6)}`, type: "PRIVATE" });
+  await rejects(setAnnounceChannel(admin, repositoryId, { channelId: secretRoom.id }), 403);
+  const other = await createWorkspace(admin, { name: "Other workspace" });
+  const otherGeneral = (await listChannels(admin, other.id)).find(channel => channel.isDefault)!.id;
+  try {
+    await rejects(setAnnounceChannel(admin, repositoryId, { channelId: otherGeneral }), 404);
+  } finally {
+    await db.workspace.delete({ where: { id: other.id } });
+  }
+  const chosen = await setAnnounceChannel(admin, repositoryId, { channelId: generalId });
+  assert.equal(chosen.repository.announceChannel?.name, "general");
+
+  const opened = delivery({ number: 31, title: "SYN-1 new login screen", branch: "login", state: "open" });
+  await receiveWebhook("GITHUB", headers(opened), opened);
+  await receiveWebhook("GITHUB", headers(opened), opened); // the code host retried the same delivery
+  const retitled = delivery({ number: 31, title: "SYN-1 new login page", branch: "login", state: "open" });
+  await receiveWebhook("GITHUB", headers(retitled), retitled); // an edit is not news
+  const merged = delivery({ number: 31, title: "SYN-1 new login page", branch: "login", state: "closed", merged: true });
+  await receiveWebhook("GITHUB", headers(merged), merged);
+  assert.deepEqual(await posted(), ["Pull request #31 opened: SYN-1 new login screen by hazam", "Pull request #31 merged: SYN-1 new login page by hazam"]);
+
+  await setAnnounceChannel(admin, repositoryId, { channelId: null });
+  const another = delivery({ number: 32, title: "SYN-2 charts", branch: "charts", state: "open" });
+  await receiveWebhook("GITHUB", headers(another), another);
+  assert.equal((await posted()).length, 2); // turned off
 });
 
 test("an expired GitHub sign-in is reported as needing to reconnect", async () => {
