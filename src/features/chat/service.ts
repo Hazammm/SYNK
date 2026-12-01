@@ -450,6 +450,9 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
       }
       alerts = await createChatNotifications(tx, channelId, notify);
 
+      // A sent top-level message replaces the draft for this conversation.
+      if (!threadRootId) await tx.draft.deleteMany({ where: { userId, channelId } });
+
       // Auto update sender lastReadAt
       await tx.channelMember.updateMany({
         where: { channelId, userId },
