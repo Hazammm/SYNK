@@ -1,9 +1,7 @@
 import { encode } from "next-auth/jwt";
 import { cookies } from "next/headers";
+import { maxAge } from "./auth";
 import { db } from "./db";
-
-/** Must match `maxAge` in auth.ts so Google onboarding sessions last as long as password logins. */
-const maxAge = 7 * 24 * 60 * 60;
 
 /** Create a login row and set the NextAuth JWT cookie so the browser is signed in without another OAuth round-trip. */
 export async function issueSessionCookie(userId: string) {
