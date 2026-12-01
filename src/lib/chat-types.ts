@@ -99,6 +99,8 @@ export type ChannelSummary = {
   otherUser?: { id: string; name: string | null; image?: string | null; online?: boolean };
   // This person has muted it: no alerts except direct mentions.
   muted?: boolean;
+  // This person starred it, so it is listed first.
+  starred?: boolean;
   // Archived channels are read-only.
   archived?: boolean;
   // ADMINS makes it announcement-only: only admins and the creator start new posts.
