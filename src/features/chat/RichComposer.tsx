@@ -76,6 +76,8 @@ export function RichComposer({
   const [showMentionMenu, setShowMentionMenu] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  // True while files are dragged over the composer, to show where they will land.
+  const [dragging, setDragging] = useState(false);
   // Confirms a slash command that changed something, such as "You are now away."
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -123,6 +125,7 @@ export function RichComposer({
     };
   }, [showAttachMenu]);
   const onSendRef = useRef<() => void>(() => {});
+  const uploadRef = useRef<(files: FileList | null) => Promise<void>>(async () => {});
   // Drafts (top-level composer only): saved a second after typing stops, restored when the conversation opens.
   const draftReady = useRef(false);
   const draftPending = useRef<{ timer: number; body: string } | null>(null);
@@ -189,6 +192,14 @@ export function RichComposer({
       }),
     ],
     editorProps: {
+      // Pasting a screenshot or file uploads it instead of inserting it into the text.
+      handlePaste: (_view, event) => {
+        const files = event.clipboardData?.files;
+        if (!files?.length) return false;
+        event.preventDefault();
+        void uploadRef.current(files);
+        return true;
+      },
       attributes: {
         "aria-label": parentId ? "Reply to thread" : "Message",
         role: "textbox",
@@ -320,6 +331,9 @@ export function RichComposer({
     }
     setUploading(false);
   }
+
+  // The editor's paste handler is created once, so it reaches the latest upload function through a ref.
+  useEffect(() => { uploadRef.current = handleFileUpload; });
 
   const handleSend = async () => {
     if (!editor || disabled || busy) return;
@@ -566,7 +580,12 @@ export function RichComposer({
         </div>
       )}
 
-      <div className={styles.slackComposerBox}>
+      <div
+        className={`${styles.slackComposerBox} ${dragging ? styles.dropTarget : ""}`}
+        onDragOver={event => { if (event.dataTransfer.types.includes("Files") && !disabled) { event.preventDefault(); setDragging(true); } }}
+        onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
+        onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); setDragging(false); if (!disabled) void handleFileUpload(event.dataTransfer.files); }}
+      >
         {/* TOP FORMATTING TOOLBAR */}
         {showToolbar && (
           <div className={styles.composerTopToolbar} role="toolbar" aria-label="Formatting options">
