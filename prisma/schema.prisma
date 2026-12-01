@@ -105,6 +105,7 @@ model User {
   createdWebhooks          IncomingWebhook[]    @relation("WebhookCreator")
   apiTokens                ApiToken[]
   outgoingWebhooks         OutgoingWebhook[]
+  workflowRules            WorkflowRule[]
   auditEntries             AuditLog[]
 }
 
@@ -239,6 +240,7 @@ model Workspace {
   auditLog             AuditLog[]
   apiTokens            ApiToken[]
   outgoingWebhooks     OutgoingWebhook[]
+  workflowRules        WorkflowRule[]
   scheduledMessages    ScheduledMessage[]
   reminders            Reminder[]
 }
@@ -310,6 +312,8 @@ model Channel {
   messages           Message[]
   drafts             Draft[]
   outgoingWebhooks   OutgoingWebhook[]
+  workflowRules      WorkflowRule[]      @relation("WorkflowTrigger")
+  workflowTargets    WorkflowRule[]      @relation("WorkflowTarget")
   announcedRepositories Repository[]
   docs               ChannelDoc[]
   pins               Pin[]
@@ -981,6 +985,35 @@ model OutgoingWebhook {
   workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   channel     Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
   createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([channelId])
+}
+
+enum WorkflowAction {
+  POST_MESSAGE
+  CREATE_TICKET
+}
+
+// "When a message in #channel contains <keyword>, post a message in #target" or "create a ticket on <board>".
+// Rules run as the admin who created them, so their usual permission checks apply.
+model WorkflowRule {
+  id              String         @id @default(cuid())
+  workspaceId     String
+  name            String
+  channelId       String
+  keyword         String
+  action          WorkflowAction
+  targetChannelId String?
+  text            String         @default("")
+  boardId         String?
+  enabled         Boolean        @default(true)
+  createdById     String
+  createdAt       DateTime       @default(now())
+  lastRunAt       DateTime?
+  workspace       Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel         Channel        @relation("WorkflowTrigger", fields: [channelId], references: [id], onDelete: Cascade)
+  targetChannel   Channel?       @relation("WorkflowTarget", fields: [targetChannelId], references: [id], onDelete: Cascade)
+  createdBy       User           @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
   @@index([channelId])
 }
