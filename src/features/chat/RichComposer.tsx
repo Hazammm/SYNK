@@ -263,7 +263,12 @@ export function RichComposer({
         setEmpty(editor.isEmpty);
       })
       .catch(() => {})
-      .finally(() => { if (!cancelled) draftReady.current = true; });
+      .finally(() => {
+        if (cancelled) return;
+        draftReady.current = true;
+        // Text typed while the draft was loading has not been saved yet.
+        if (!editor.isEmpty) scheduleDraftRef.current(JSON.stringify(editor.getJSON()));
+      });
     return () => {
       cancelled = true;
       const pending = draftPending.current;
