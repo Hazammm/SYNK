@@ -17,10 +17,12 @@ export const workspaceSettingsSchema = z.object({
 
 const settingsSelect = { id: true, name: true, invitePolicy: true, allowedEmailDomains: true, requireGoogleSignIn: true, messageRetentionDays: true, legalHold: true } as const;
 
-// Every member can read the name and who may invite; only admins change them.
+// Every member can read the name and who may invite; only admins change them. Retention and legal hold are
+// shown to admins only, so a legal hold does not tip anyone off.
 export async function getWorkspaceSettings(userId: string, workspaceId: string) {
-  await requireWorkspace(userId, workspaceId);
-  return db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: settingsSelect });
+  const member = await requireWorkspace(userId, workspaceId);
+  const { messageRetentionDays, legalHold, ...settings } = await db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: settingsSelect });
+  return member.role === "ADMIN" ? { ...settings, messageRetentionDays, legalHold } : settings;
 }
 
 export async function updateWorkspaceSettings(userId: string, workspaceId: string, input: unknown) {
