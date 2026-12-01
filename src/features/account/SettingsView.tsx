@@ -93,6 +93,7 @@ const NOTIFICATION_OPTIONS: { key: keyof NotificationPreferences; label: string;
   { key: "mentions", label: "Mentions and direct messages", description: "When someone @mentions you in chat or on a ticket, or sends you a direct message." },
   { key: "replies", label: "Thread replies", description: "When someone replies to a thread you started or replied in." },
   { key: "reactions", label: "Reactions", description: "When someone reacts to your message." },
+  { key: "missedEmail", label: "Email me what I missed", description: "Mentions and direct messages still unread after 10 minutes are sent to your email address, once." },
 ];
 
 function Notifications({ account, onSaved }: { account: Account; onSaved: () => void }) {
