@@ -1,0 +1,78 @@
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import nextEnv from "@next/env";
+import { createWorkspaceAs } from "./onboard";
+
+nextEnv.loadEnvConfig(process.cwd(), true);
+if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL to a disposable PostgreSQL database before running browser tests.");
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
+const { db } = await import("../../src/lib/db");
+let testEmail = "";
+
+test.afterEach(async () => {
+  const user = testEmail ? await db.user.findUnique({ where: { email: testEmail }, select: { id: true } }) : null;
+  if (user) {
+    const workspaces = (await db.workspace.findMany({ where: { createdById: user.id }, select: { id: true } })).map(workspace => workspace.id);
+    await db.channel.deleteMany({ where: { workspaceId: { in: workspaces } } });
+    await db.workspace.deleteMany({ where: { id: { in: workspaces } } });
+    await db.user.delete({ where: { id: user.id } });
+  }
+  await db.$disconnect();
+});
+
+test("forward a message, keep a draft, star a channel and use slash commands", async ({ page }) => {
+  const nonce = randomUUID().slice(0, 8);
+  testEmail = `extras-${nonce}@example.test`;
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await createWorkspaceAs(page, { name: "Extras QA", email: testEmail, workspaceName: `Extras QA ${nonce}` });
+  const base = new URL(page.url()).pathname.replace(/\/(overview|settings).*$/, "");
+  const workspaceId = base.split("/")[2];
+  const created = await page.request.post(`/api/workspaces/${workspaceId}/channels`, { data: { name: `random-${nonce}`, type: "PUBLIC" }, headers: { Origin: new URL(page.url()).origin } });
+  expect(created.ok()).toBe(true);
+
+  // Send a message in #general and forward it to the new channel.
+  await page.goto(`${base}/chat`);
+  const log = page.getByRole("log", { name: "Channel messages" });
+  await expect(log).toHaveAttribute("aria-busy", "false");
+  const composer = page.getByLabel("Message", { exact: true });
+  await composer.fill(`Release notes ${nonce}`);
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  const message = log.locator("article").filter({ hasText: `Release notes ${nonce}` });
+  await expect(message).toBeVisible();
+  await message.hover();
+  await message.getByRole("button", { name: "Forward message" }).click();
+  const picker = page.getByRole("dialog", { name: "Forward message" });
+  await picker.getByLabel("Find a conversation").fill(`random-${nonce}`);
+  await picker.getByRole("button", { name: "Send" }).click();
+  await expect(message.getByRole("status")).toHaveText(`Forwarded to #random-${nonce}.`);
+  await page.getByRole("button", { name: new RegExp(`random-${nonce}`) }).first().click();
+  await expect(log.getByText("Forwarded from #general")).toBeVisible();
+
+  // Star it: it moves to the Starred section.
+  await page.getByRole("button", { name: "Add to Starred" }).click();
+  await expect(page.getByRole("button", { name: "Remove from Starred" })).toBeVisible();
+  await expect(page.getByText("Starred", { exact: true })).toBeVisible();
+
+  // Leave a draft, open the Drafts view, and come back to it.
+  await composer.fill(`Unsent idea ${nonce}`);
+  await page.waitForResponse(response => response.url().includes("/draft") && response.request().method() === "PUT");
+  await page.getByRole("button", { name: "Drafts", exact: true }).click();
+  const drafts = page.getByRole("region", { name: "Drafts" });
+  await expect(drafts.getByText(`Unsent idea ${nonce}`)).toBeVisible();
+  await drafts.getByRole("button", { name: new RegExp(`^#random-${nonce}`) }).click();
+  await expect(composer).toHaveText(`Unsent idea ${nonce}`);
+
+  // Slash commands: set a status, then mute and unmute the channel.
+  await composer.fill("/status 🎉 Launch day");
+  await composer.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Status updated." })).toBeVisible();
+  await composer.fill("/mute");
+  await composer.press("Enter");
+  await expect(page.getByRole("button", { name: "Unmute conversation" })).toBeVisible();
+  await composer.fill("/unmute");
+  await composer.press("Enter");
+  await expect(page.getByRole("button", { name: "Mute conversation" })).toBeVisible();
+
+  expect(errors).toEqual([]);
+});

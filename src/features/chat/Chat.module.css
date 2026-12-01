@@ -2157,8 +2157,9 @@ button.pinCard { display: block; width: 100%; margin-bottom: 6px; color: inherit
   list-style: none;
 }
 
-.listView li > button,
-.listItem > button {
+/* The card is the first button; a trailing action (Remove, Discard) keeps its normal button style. */
+.listView li > button:first-child,
+.listItem > button:first-child {
   display: grid;
   flex: 1;
   gap: 4px;
@@ -2173,7 +2174,7 @@ button.pinCard { display: block; width: 100%; margin-bottom: 6px; color: inherit
   cursor: pointer;
 }
 
-.listView li > button:hover {
+.listView li > button:first-child:hover {
   border-color: var(--border-strong);
 }
 
@@ -2289,3 +2290,4 @@ button.pinCard { display: block; width: 100%; margin-bottom: 6px; color: inherit
 .pollForm, .scheduleRow { display: grid; gap: 8px; padding: 8px 12px 12px; }
 .pollForm textarea { min-height: 72px; padding: 8px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text); font: inherit; }
 .check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--t-sm); }
+.forwardedNote { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; color: var(--muted); font-size: var(--t-xs); }

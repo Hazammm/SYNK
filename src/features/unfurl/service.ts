@@ -86,20 +86,9 @@ export async function unfurlMessage(messageId: string) {
     }
   }
   if (!previews.length) return;
-  const row = await db.message.findUnique({
-    where: { id: messageId },
-    include: {
-      author: { select: { id: true, name: true, image: true } },
-      reactions: { select: { emoji: true, userId: true } },
-      attachments: { select: { id: true, fileName: true, mimeType: true, size: true, storageKey: true } },
-      pins: { select: { id: true } },
-      unfurls: true,
-      poll: { include: { options: { include: { votes: { select: { userId: true } } }, orderBy: { position: "asc" } } } },
-      _count: { select: { replies: true } },
-    },
-  });
+  const { messageInclude, serializeStoredMessage } = await import("../chat/serialize");
+  const row = await db.message.findUnique({ where: { id: messageId }, include: messageInclude });
   if (!row) return;
-  const { serializeStoredMessage } = await import("../chat/serialize");
   try {
     await realtime()?.publishMessageUpdated?.({ message: serializeStoredMessage(row) });
   } catch {

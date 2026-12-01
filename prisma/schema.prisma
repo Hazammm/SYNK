@@ -87,6 +87,7 @@ model User {
   timeEntries              TimeEntry[]
   repositories             Repository[]
   savedMessages            SavedMessage[]
+  drafts                   Draft[]
   uploadedEmoji            CustomEmoji[]
   groupMemberships         UserGroupMember[]
   createdGroups            UserGroup[]          @relation("UserGroupCreator")
@@ -288,6 +289,7 @@ model Channel {
   creator       User            @relation(fields: [createdById], references: [id], onDelete: Restrict)
   members            ChannelMember[]
   messages           Message[]
+  drafts             Draft[]
   pins               Pin[]
   scheduledMessages  ScheduledMessage[]
   incomingWebhooks   IncomingWebhook[]
@@ -304,6 +306,8 @@ model ChannelMember {
   role        ChannelMemberRole @default(MEMBER)
   lastReadAt  DateTime?
   muted       Boolean           @default(false)
+  // Starred conversations are listed first in this person's sidebar.
+  starred     Boolean           @default(false)
   joinedAt    DateTime          @default(now())
   channel     Channel           @relation(fields: [channelId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
   membership  Membership        @relation(fields: [workspaceId, userId], references: [workspaceId, userId], onDelete: Cascade)
@@ -324,6 +328,8 @@ model Message {
   clientId      String
   // Set when an incoming webhook posted this message; shown as the app name.
   viaApp        String             @default("")
+  // The message this one was forwarded from; cleared if the original is removed.
+  forwardedFromId String?
   editedAt      DateTime?
   deletedAt     DateTime?
   createdAt     DateTime           @default(now())
@@ -332,6 +338,8 @@ model Message {
   author        User               @relation("MessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
   threadRoot    Message?           @relation("ThreadReplies", fields: [threadRootId], references: [id], onDelete: Cascade)
   replies       Message[]          @relation("ThreadReplies")
+  forwardedFrom Message?           @relation("Forwards", fields: [forwardedFromId], references: [id], onDelete: SetNull)
+  forwards      Message[]          @relation("Forwards")
   reactions     Reaction[]
   mentions      Mention[]
   attachments   Attachment[]
@@ -715,6 +723,20 @@ model SavedMessage {
 
   @@unique([userId, messageId])
   @@index([userId, createdAt])
+}
+
+// Text someone started typing in a conversation but has not sent. One per person per conversation.
+model Draft {
+  userId      String
+  channelId   String
+  workspaceId String
+  body        String   @db.Text
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel     Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, channelId])
+  @@index([userId, workspaceId, updatedAt])
 }
 
 enum ScheduledStatus {
