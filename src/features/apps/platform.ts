@@ -108,15 +108,17 @@ export const signBody = (secret: string, body: string) => `sha256=${createHmac("
 
 // Sends a new public-channel message to the channel's outgoing webhooks. Messages posted by apps are not sent,
 // so two apps cannot loop. A host that resolves to a private address is skipped. Never throws.
-export async function deliverOutgoing(message: ChatMessage, send: typeof fetch = fetch) {
+const resolveHost = async (host: string) => (await lookup(host, { all: true })).map(item => item.address);
+
+export async function deliverOutgoing(message: ChatMessage, send: typeof fetch = fetch, resolve = resolveHost) {
   if (message.viaApp || message.threadRootId) return;
   const hooks = await db.outgoingWebhook.findMany({ where: { channelId: message.channelId, channel: { type: "PUBLIC" } }, include: { channel: { select: { name: true } } } });
   await Promise.allSettled(hooks.map(async hook => {
     let status = 0;
     try {
       const url = new URL(hook.url);
-      const addresses = await lookup(url.hostname, { all: true });
-      if (!addresses.length || addresses.some(item => isPrivateIp(item.address))) throw new Error("private address");
+      const addresses = await resolve(url.hostname);
+      if (!addresses.length || addresses.some(address => isPrivateIp(address))) throw new Error("private address");
       const body = JSON.stringify({
         event: "message", workspaceId: hook.workspaceId, channel: { id: hook.channelId, name: hook.channel.name },
         message: { id: message.id, text: extractPlainText(message.body), author: message.sender.name, createdAt: message.createdAt },
