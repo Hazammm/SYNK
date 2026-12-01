@@ -18,5 +18,6 @@ const messages: Record<string, string> = {
 
 export function authErrorMessage(code: string | undefined): string {
   if (!code) return "";
-  return messages[code] ?? "We could not finish signing in. Please try again.";
+  // Object.hasOwn keeps names such as "constructor" from matching built-in object properties.
+  return Object.hasOwn(messages, code) ? messages[code] : "We could not finish signing in. Please try again.";
 }
