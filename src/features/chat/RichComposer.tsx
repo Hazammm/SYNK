@@ -310,6 +310,7 @@ export function RichComposer({
 
     const command = parseSlashCommand(text);
     if (command) {
+      setBusy(true); // a second Enter while the command runs must not repeat it
       try {
         setNotice(await runCommand(command));
         editor.commands.clearContent();
@@ -317,6 +318,8 @@ export function RichComposer({
         setError("");
       } catch (err) {
         setError(messageOf(err));
+      } finally {
+        setBusy(false);
       }
       return;
     }
