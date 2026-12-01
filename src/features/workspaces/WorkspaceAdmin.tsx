@@ -93,7 +93,36 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
     <Section title="Export data" description="Download members, public channels with their messages, and projects with their tickets as a JSON file. Private channels and direct messages are not included.">
       <a className={styles.download} href={`/api/workspaces/${workspaceId}/export`} download><Download size={15} aria-hidden="true" /> Download export</a>
     </Section>
+    <AuditLog workspaceId={workspaceId} />
   </>;
+}
+
+type AuditEntry = { id: string; action: string; target: string; actor: string | null; createdAt: string };
+const AUDIT_LABELS: Record<string, string> = {
+  "member.removed": "Removed a member", "invites.sent": "Sent invitations", "invite.revoked": "Revoked an invitation",
+  "workspace.settings": "Changed workspace settings", "workspace.exported": "Exported workspace data",
+  "channel.settings": "Changed a channel", "channel.member_removed": "Removed someone from a channel",
+  "project.created": "Created a project", "project.access": "Changed project access",
+  "repository.linked": "Linked a repository", "repository.unlinked": "Unlinked a repository", "repository.updates": "Changed repository updates",
+  "app.created": "Added an app", "app.deleted": "Removed an app",
+};
+
+// Who changed what in this workspace's administration, newest first.
+function AuditLog({ workspaceId }: { workspaceId: string }) {
+  const [entries, setEntries] = useState<AuditEntry[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    request<{ entries: AuditEntry[] }>(`/api/workspaces/${workspaceId}/audit`).then(result => setEntries(result.entries)).catch(cause => setError(messageOf(cause)));
+  }, [workspaceId]);
+  return <Section title="Audit log" description="Changes to members, invitations, settings, channels, projects, repositories and apps. Only admins can see this.">
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {!entries && !error && <SkeletonList label="Loading the audit log…" rows={3} height={32} />}
+    {entries && !entries.length && <p className={styles.muted}>Nothing has been changed yet.</p>}
+    {entries && entries.length > 0 && <ul className={styles.workspaces} aria-label="Audit log entries">{entries.map(entry => <li key={entry.id}>
+      <span><strong>{AUDIT_LABELS[entry.action] ?? entry.action}</strong>{entry.target}</span>
+      <small>{entry.actor ?? "A former member"} · {new Date(entry.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
+    </li>)}</ul>}
+  </Section>;
 }
 
 function EmojiAdmin({ workspaceId }: { workspaceId: string }) {

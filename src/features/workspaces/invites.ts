@@ -9,6 +9,7 @@ import { requireWorkspace } from "@/lib/permissions";
 import { rateLimit } from "@/lib/rate-limit";
 import { assertEmailAllowed } from "@/lib/join-policy";
 import { assertCanJoinWorkspace } from "./join-guard";
+import { audit } from "../audit/service";
 
 const inviteLifetimeMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -65,6 +66,7 @@ export async function createInvites(actorId: string, workspaceId: string, input:
       return { email, token, adminName: inviter.name ?? "Your workspace admin", workspaceName: workspace.name };
     }));
   });
+  await audit({ workspaceId, actorId, action: "invites.sent", target: emails.join(", ") });
   return { invites: invites.length, emailDelivery: await deliverInvites(invites), workspaceId: member.workspaceId };
 }
 
@@ -113,11 +115,13 @@ export async function resendInvite(actorId: string, workspaceId: string, inviteI
 
 export async function revokeInvite(actorId: string, workspaceId: string, inviteId: string) {
   await requireWorkspace(actorId, workspaceId, "workspace:manage");
+  const invite = await db.invite.findFirst({ where: { id: inviteId, workspaceId, status: { in: ["PENDING", "EXPIRED"] } }, select: { email: true } });
   const result = await db.invite.updateMany({
     where: { id: inviteId, workspaceId, status: { in: ["PENDING", "EXPIRED"] } },
     data: { status: "REVOKED" },
   });
   if (!result.count) throw new AppError(404, "Pending invitation not found.");
+  await audit({ workspaceId, actorId, action: "invite.revoked", target: invite?.email ?? "An invitation" });
   return { revoked: true };
 }
 

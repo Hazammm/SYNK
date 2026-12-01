@@ -3,6 +3,8 @@ import { db } from "../../lib/db";
 import { realtime } from "../../lib/realtime";
 import { extractPlainText, notificationReadSchema } from "../../lib/validation";
 import type { NotificationItem, NotificationType } from "../../lib/ticket-types";
+import { inQuietHours } from "./quiet-hours";
+import { assertMailerConfigured, sendMissedAlertsEmail } from "../../lib/mailer";
 
 const MAX_LISTED = 100;
 const EXCERPT_LENGTH = 140;
@@ -62,6 +64,8 @@ type Recipient = { recipientId: string; type: NotificationType };
 const PREFERENCE = {
   TICKET_ASSIGNED: "notifyAssigned", TICKET_COMMENT: "notifyComments", TICKET_MENTION: "notifyMentions",
   CHAT_MENTION: "notifyMentions", CHAT_REPLY: "notifyReplies", CHAT_REACTION: "notifyReactions",
+  // Keyword alerts are opt-in through the word list, and follow the mentions switch.
+  CHAT_KEYWORD: "notifyMentions",
 } as const;
 
 // Drops the notifications people have turned off in their settings.
@@ -75,7 +79,7 @@ export async function wantedNotifications<Entry extends Recipient>(database: Pic
   return entries.filter(entry => byId.get(entry.recipientId)?.[PREFERENCE[entry.type]] ?? false);
 }
 
-export type ChatNotification = { recipientId: string; actorId: string; messageId: string; type: "CHAT_MENTION" | "CHAT_REPLY" | "CHAT_REACTION" };
+export type ChatNotification = { recipientId: string; actorId: string; messageId: string; type: "CHAT_MENTION" | "CHAT_REPLY" | "CHAT_REACTION" | "CHAT_KEYWORD" };
 
 // Stores chat alerts for the people who want them. A muted channel only alerts on direct mentions.
 export async function createChatNotifications(database: Database, channelId: string, entries: ChatNotification[]): Promise<string[]> {
@@ -103,19 +107,68 @@ function announcementOf(item: NotificationItem): Announcement {
   }
   const message = item.message!;
   const where = message.direct ? "a direct message" : `#${message.channelName}`;
-  const verb = item.type === "CHAT_REPLY" ? `replied to a thread in ${where}` : item.type === "CHAT_REACTION" ? `reacted to your message in ${where}` : message.direct ? "sent you a message" : `mentioned you in ${where}`;
+  const verb = item.type === "CHAT_REPLY" ? `replied to a thread in ${where}` : item.type === "CHAT_REACTION" ? `reacted to your message in ${where}`
+    : item.type === "CHAT_KEYWORD" ? `posted a word you follow in ${where}` : message.direct ? "sent you a message" : `mentioned you in ${where}`;
   return { title: `${who} ${verb}`, body: item.excerpt ?? "", url: `/w/${message.workspaceId}/chat/${message.channelId}?message=${message.id}` };
 }
 
-// Tells the recipients' open tabs about new alerts, after the change is saved. Paused people get the alert
-// in their list, but no pop-up.
+// Tells the recipients' open tabs about new alerts, after the change is saved. People who paused alerts, or
+// are in their quiet hours, get the alert in their list, but no pop-up.
 export async function announceNotifications(ids: string[]) {
   const live = realtime();
   if (!live?.notifyUser || !ids.length) return;
-  const rows = await db.notification.findMany({ where: { id: { in: ids } }, include: { ...include, recipient: { select: { notificationsPausedUntil: true } } } });
-  const now = Date.now();
+  const rows = await db.notification.findMany({
+    where: { id: { in: ids } },
+    include: { ...include, recipient: { select: { notificationsPausedUntil: true, quietFrom: true, quietTo: true, timezone: true } } },
+  });
+  const now = new Date();
   await Promise.allSettled(rows.map(row => {
-    const paused = (row.recipient.notificationsPausedUntil?.getTime() ?? 0) > now;
+    const { notificationsPausedUntil, quietFrom, quietTo, timezone } = row.recipient;
+    const paused = (notificationsPausedUntil?.getTime() ?? 0) > now.getTime() || inQuietHours(now, quietFrom, quietTo, timezone);
     return live.notifyUser!(row.recipientId, paused ? null : announcementOf(serialize(row)));
   }));
+}
+
+// "You missed" emails: chat mentions and direct messages still unread MISSED_EMAIL_MINUTES (default 10) after
+// they arrived. One email per person per run lists them all, and each alert is emailed at most once. Alerts
+// older than two days, in channels the person has since left, or arriving while they are paused or in quiet
+// hours wait (or lapse) instead. Runs from the scheduler; does nothing until email delivery is configured.
+const missedDelay = () => (Number(process.env.MISSED_EMAIL_MINUTES) || 10) * 60_000;
+const TWO_DAYS = 2 * 24 * 60 * 60_000;
+
+export async function emailMissedAlerts(now = new Date(), send = sendMissedAlertsEmail) {
+  try { assertMailerConfigured(); } catch { return { emailed: 0 }; }
+  const due = await db.notification.findMany({
+    where: {
+      type: "CHAT_MENTION", readAt: null, emailedAt: null,
+      createdAt: { lt: new Date(now.getTime() - missedDelay()), gt: new Date(now.getTime() - TWO_DAYS) },
+      recipient: { emailMissed: true, email: { not: null } },
+      message: { deletedAt: null },
+    },
+    include: { ...include, recipient: { select: { id: true, name: true, email: true, notificationsPausedUntil: true, quietFrom: true, quietTo: true, timezone: true } } },
+    orderBy: { createdAt: "asc" }, take: 200,
+  });
+  let emailed = 0;
+  for (const recipientId of new Set(due.map(row => row.recipientId))) {
+    const rows = due.filter(row => row.recipientId === recipientId);
+    const person = rows[0].recipient;
+    if ((person.notificationsPausedUntil?.getTime() ?? 0) > now.getTime() || inQuietHours(now, person.quietFrom, person.quietTo, person.timezone)) continue;
+    const joined = new Set((await db.channelMember.findMany({
+      where: { userId: recipientId, channelId: { in: rows.map(row => row.message!.channelId) } }, select: { channelId: true },
+    })).map(row => row.channelId));
+    const visible = rows.filter(row => joined.has(row.message!.channelId));
+    // Claim the alerts first, so two overlapping runs never email the same one.
+    const claimed = await db.notification.updateMany({ where: { id: { in: visible.map(row => row.id) }, emailedAt: null }, data: { emailedAt: now } });
+    if (!claimed.count) continue;
+    try {
+      await send({ email: person.email!, name: person.name ?? "there", alerts: visible.slice(0, 10).map(row => {
+        const item = announcementOf(serialize(row));
+        return { title: item.title, excerpt: item.body, url: item.url };
+      }) });
+      emailed += 1;
+    } catch (error) {
+      console.error(`Missed-alert email failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return { emailed };
 }
