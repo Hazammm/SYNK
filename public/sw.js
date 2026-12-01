@@ -1,7 +1,27 @@
 // Synk's service worker. It makes the app installable, shows web push alerts and opens Synk when one is clicked.
-// Pages and API calls always go to the network, so nobody sees stale or someone else's data.
-self.addEventListener("install", () => self.skipWaiting());
+// Pages and API calls go to the network first. Offline, a page shows /offline.html, and a channel shows the
+// messages it last loaded (saved only for that, and wiped on sign-out). Messages written offline wait in the
+// page's outbox (src/features/chat/outbox.ts).
+const SHELL = "synk-shell-v1", RECENT = "synk-recent";
+const recentMessages = /^\/api\/channels\/[^/]+\/messages$/;
+self.addEventListener("install", event => event.waitUntil(caches.open(SHELL).then(cache => cache.add("/offline.html")).then(() => self.skipWaiting())));
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
+self.addEventListener("message", event => { if (event.data?.type === "forget") event.waitUntil(caches.delete(RECENT)); });
+
+self.addEventListener("fetch", event => {
+  const { request } = event;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).catch(() => caches.match("/offline.html")));
+  } else if (recentMessages.test(url.pathname) && !url.search) {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok) { const copy = response.clone(); caches.open(RECENT).then(cache => cache.put(request, copy)); }
+      return response;
+    }).catch(async () => (await caches.match(request)) || Response.error()));
+  }
+});
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
