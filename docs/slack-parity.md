@@ -72,12 +72,20 @@ Sign-up asks "What will you use Synk for?" (optional).
 * **Who can invite**: lets every member invite people, not only admins.
 * **Usage**: members, active members, messages in the last 7 and 30 days, tickets created and completed, and messages per day for two weeks.
 * **Export data**: a JSON file of members, public channels and their messages, and projects with their tickets. Private channels and direct messages are left out.
+* **Message retention**: delete messages older than a number of days (1 to 3650). A **legal hold** pauses deletion until it is turned off. Deleted messages cannot be recovered.
+* **Search all messages**: admins can search every message, private channels and direct messages included, for investigations. Each search is written to the audit log.
 * **Audit log**: who removed members, sent or revoked invitations, changed workspace or channel settings, removed someone from a channel, created a project or changed its access, linked or unlinked a repository, added or removed an app, or downloaded the export. Admins only; the newest 200 are shown.
 
 ## Huddles
 
 * A huddle in any channel or direct message is an audio call. In it you can **turn your camera on** or **share your screen** (the browser asks which screen or window). Sharing replaces your camera while it runs, and the camera comes back when you stop.
 * Video shows as tiles above the huddle bar. Calls are peer to peer, so they work best for small groups of about 4.
+
+## Clips and the app
+
+* **Clips**: in a message, **+** then **Record an audio clip** or **Record a video clip**. Recording stops at two minutes, or when you press **Stop and attach**; the clip is sent like any file and plays inside the message. Audio and video attachments play in place.
+* **Install Synk**: Synk has a web app manifest and a service worker, so Chrome and Edge offer **Install**, and iOS offers **Add to Home Screen**. It opens in its own window. Pages and data still come from the server; nothing is cached for offline use yet.
+* **Apps** lists the built-in integrations (incoming webhooks, GitHub, Bitbucket, Google Drive, Synk AI, email, the installable app), whether this server has them set up, and where to find each one.
 
 ## Pages in channels
 
