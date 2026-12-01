@@ -295,6 +295,7 @@ export const profileUpdateSchema = z.object({
   setupDone: z.literal(true).optional(),
   notifications: z.object({
     assigned: z.boolean().optional(), comments: z.boolean().optional(), mentions: z.boolean().optional(), replies: z.boolean().optional(), reactions: z.boolean().optional(),
+    missedEmail: z.boolean().optional(),
   }).strict().optional(),
   // Words that alert you when posted in your channels; normalised and capped at 10 by the service.
   alertKeywords: z.array(z.string().max(40, "Keywords can be up to 40 characters.")).max(20).optional(),
