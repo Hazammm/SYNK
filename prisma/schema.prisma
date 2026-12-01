@@ -54,6 +54,9 @@ model User {
   away                     Boolean              @default(false)
   // Notifications are paused (snoozed, focus mode) until this time.
   notificationsPausedUntil DateTime?
+  // Daily quiet hours in the person's time zone, as minutes after midnight. Both null when off.
+  quietFrom                Int?
+  quietTo                  Int?
   usePurpose               String               @default("")
   // Two-factor sign-in: the secret is stored encrypted; recovery codes as SHA-256 hashes.
   totpSecret               String?
