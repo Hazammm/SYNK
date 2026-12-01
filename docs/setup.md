@@ -46,6 +46,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `NEXTAUTH_SECRET` | Yes | Secret for signing and encrypting sessions, and for signing agent tokens. At least 32 characters. |
 | `PORT` | No | HTTP port. Default `3000`. |
 | `HOSTNAME_BIND` | No | Address to listen on. Default `0.0.0.0`. Read by `server.ts`. |
+| `MAX_UPLOAD_MB` | No | Largest file a person can upload, 1 to 100 MB. Defaults to 25. |
 | `TEST_DATABASE_URL` | For integration and e2e tests | A disposable, migrated test database. The tests refuse to run without it. |
 | `MAILTRAP_API_TOKEN` | Production (or the SMTP set) | Mailtrap Email Sending API token. Takes precedence over SMTP. |
 | `MAIL_FROM` | With either email mode | Sender address, verified in Mailtrap. |
