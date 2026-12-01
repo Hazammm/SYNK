@@ -23,7 +23,7 @@ import {
   Trash2,
   Users,
   X,
-  Bell, BellOff, Bookmark, Headphones, MessagesSquare, Settings2, Archive,
+  Bell, BellOff, Bookmark, Headphones, MessagesSquare, Settings2, Archive, Forward,
 } from "lucide-react";
 import { Avatar, Button, Input } from "@/components/Primitives";
 import { INLINE_ATTACHMENT_TYPES, type ChannelSummary, type ChatAttachment, type ChatMessage, type ChatReaction, type WorkspaceSummary } from "@/lib/chat-types";
@@ -1845,6 +1845,12 @@ function MessageCard({
           </div>
         )}
         {isGrouped && message.alsoInChannel && message.threadRootId && <span className={styles.editedBadge}>replied to a thread</span>}
+        {message.forwardedFrom && !isDeleted && (
+          <p className={styles.forwardedNote}>
+            <Forward size={12} aria-hidden="true" /> Forwarded{message.forwardedFrom.channelName ? ` from #${message.forwardedFrom.channelName}` : ""}
+            {message.forwardedFrom.authorName ? ` · originally by ${message.forwardedFrom.authorName}` : ""}
+          </p>
+        )}
         {note && <p role="status" className={styles.actionNote}>{note}</p>}
 
         {isEditing ? (
