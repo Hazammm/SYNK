@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AtSign, CheckCheck, MessageSquare, MessagesSquare, SmilePlus, UserPlus } from "lucide-react";
+import { AtSign, CheckCheck, MessageSquare, MessagesSquare, SmilePlus, Tag, UserPlus } from "lucide-react";
 import { Button, SkeletonList } from "@/components/Primitives";
 import type { NotificationItem, NotificationType } from "@/lib/ticket-types";
 import { messageOf, request } from "@/lib/client-http";
@@ -17,12 +17,13 @@ const KINDS: Record<NotificationType, { icon: React.ReactNode; verb: string }> =
   CHAT_MENTION: { icon: <AtSign size={16} />, verb: "mentioned you in" },
   CHAT_REPLY: { icon: <MessagesSquare size={16} />, verb: "replied to a thread in" },
   CHAT_REACTION: { icon: <SmilePlus size={16} />, verb: "reacted to your message in" },
+  CHAT_KEYWORD: { icon: <Tag size={16} />, verb: "posted a word you follow in" },
 };
 type Filter = "all" | "unread" | "mentions" | "threads" | "reactions" | "tickets";
 const FILTERS: { id: Filter; label: string; match: (item: NotificationItem) => boolean }[] = [
   { id: "all", label: "All", match: () => true },
   { id: "unread", label: "Unread", match: item => !item.read },
-  { id: "mentions", label: "Mentions", match: item => item.type === "CHAT_MENTION" || item.type === "TICKET_MENTION" },
+  { id: "mentions", label: "Mentions", match: item => item.type === "CHAT_MENTION" || item.type === "TICKET_MENTION" || item.type === "CHAT_KEYWORD" },
   { id: "threads", label: "Threads", match: item => item.type === "CHAT_REPLY" },
   { id: "reactions", label: "Reactions", match: item => item.type === "CHAT_REACTION" },
   { id: "tickets", label: "Tickets", match: item => item.ticket !== null },

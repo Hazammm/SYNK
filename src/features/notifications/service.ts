@@ -62,6 +62,8 @@ type Recipient = { recipientId: string; type: NotificationType };
 const PREFERENCE = {
   TICKET_ASSIGNED: "notifyAssigned", TICKET_COMMENT: "notifyComments", TICKET_MENTION: "notifyMentions",
   CHAT_MENTION: "notifyMentions", CHAT_REPLY: "notifyReplies", CHAT_REACTION: "notifyReactions",
+  // Keyword alerts are opt-in through the word list, and follow the mentions switch.
+  CHAT_KEYWORD: "notifyMentions",
 } as const;
 
 // Drops the notifications people have turned off in their settings.
@@ -75,7 +77,7 @@ export async function wantedNotifications<Entry extends Recipient>(database: Pic
   return entries.filter(entry => byId.get(entry.recipientId)?.[PREFERENCE[entry.type]] ?? false);
 }
 
-export type ChatNotification = { recipientId: string; actorId: string; messageId: string; type: "CHAT_MENTION" | "CHAT_REPLY" | "CHAT_REACTION" };
+export type ChatNotification = { recipientId: string; actorId: string; messageId: string; type: "CHAT_MENTION" | "CHAT_REPLY" | "CHAT_REACTION" | "CHAT_KEYWORD" };
 
 // Stores chat alerts for the people who want them. A muted channel only alerts on direct mentions.
 export async function createChatNotifications(database: Database, channelId: string, entries: ChatNotification[]): Promise<string[]> {
@@ -103,7 +105,8 @@ function announcementOf(item: NotificationItem): Announcement {
   }
   const message = item.message!;
   const where = message.direct ? "a direct message" : `#${message.channelName}`;
-  const verb = item.type === "CHAT_REPLY" ? `replied to a thread in ${where}` : item.type === "CHAT_REACTION" ? `reacted to your message in ${where}` : message.direct ? "sent you a message" : `mentioned you in ${where}`;
+  const verb = item.type === "CHAT_REPLY" ? `replied to a thread in ${where}` : item.type === "CHAT_REACTION" ? `reacted to your message in ${where}`
+    : item.type === "CHAT_KEYWORD" ? `posted a word you follow in ${where}` : message.direct ? "sent you a message" : `mentioned you in ${where}`;
   return { title: `${who} ${verb}`, body: item.excerpt ?? "", url: `/w/${message.workspaceId}/chat/${message.channelId}?message=${message.id}` };
 }
 
