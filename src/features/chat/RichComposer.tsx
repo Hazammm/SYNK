@@ -31,6 +31,9 @@ import type { ChatMessage } from "@/lib/chat-types";
 import { messageOf, request } from "./client";
 import { DrivePicker, resumeDrivePicker } from "./DrivePicker";
 import { parseRemindCommand } from "@/lib/reminder-parse";
+import type { Account, PersonStatus } from "@/lib/account-types";
+import { CHANNEL_UPDATED, STATUS_CHANGED } from "@/lib/events";
+import { findInvitee, parseSlashCommand, type SlashCommand } from "./slash";
 import { CustomEmojiImg } from "./CustomEmoji";
 import styles from "./Chat.module.css";
 
@@ -73,6 +76,8 @@ export function RichComposer({
   const [showMentionMenu, setShowMentionMenu] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  // Confirms a slash command that changed something, such as "You are now away."
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [stagedFiles, setStagedFiles] = useState<{ id: string; fileName: string; size: number }[]>([]);
   const [uploading, setUploading] = useState(false);
@@ -285,6 +290,7 @@ export function RichComposer({
     if (!editor || disabled || busy) return;
     const text = editor.getText().trim();
     if (!text && !stagedFiles.length) return;
+    setNotice("");
 
     const reminder = parseRemindCommand(text);
     if (reminder) {
@@ -293,6 +299,19 @@ export function RichComposer({
           method: "POST",
           body: JSON.stringify({ dueAt: reminder.dueAt.toISOString(), text: reminder.text }),
         });
+        editor.commands.clearContent();
+        setEmpty(true);
+        setError("");
+      } catch (err) {
+        setError(messageOf(err));
+      }
+      return;
+    }
+
+    const command = parseSlashCommand(text);
+    if (command) {
+      try {
+        setNotice(await runCommand(command));
         editor.commands.clearContent();
         setEmpty(true);
         setError("");
@@ -408,6 +427,39 @@ export function RichComposer({
     }
   };
 
+  // Each command calls an API Synk already has, so the server applies its usual permission checks.
+  async function runCommand(command: SlashCommand): Promise<string> {
+    if (command.kind === "away" || command.kind === "back" || command.kind === "status" || command.kind === "clear-status") {
+      const { account } = await request<{ account: Account & { status: PersonStatus } }>("/api/me");
+      const current = account.status;
+      const body = command.kind === "away" || command.kind === "back"
+        ? { text: current.text, emoji: current.emoji, expiresAt: current.expiresAt, away: command.kind === "away" }
+        : command.kind === "status"
+          ? { text: command.text, emoji: command.emoji, expiresAt: null, away: current.away }
+          : { text: "", emoji: "", expiresAt: null, away: current.away };
+      const result = await request<{ status: PersonStatus }>("/api/me/status", { method: "PUT", body: JSON.stringify(body) });
+      window.dispatchEvent(new CustomEvent(STATUS_CHANGED, { detail: { userId: account.id, status: result.status } }));
+      if (command.kind === "away") return "You are now away.";
+      if (command.kind === "back") return "You are back.";
+      return command.kind === "status" ? "Status updated." : "Status cleared.";
+    }
+    if (command.kind === "mute" || command.kind === "unmute") {
+      const result = await request<{ muted: boolean }>(`/api/channels/${channelId}/mute`, { method: "PUT", body: JSON.stringify({ muted: command.kind === "mute" }) });
+      window.dispatchEvent(new CustomEvent(CHANNEL_UPDATED, { detail: { channelId, muted: result.muted } }));
+      return result.muted ? "Muted. Only mentions of you will alert you here." : "Unmuted.";
+    }
+    if (command.kind === "leave") {
+      await request(`/api/channels/${channelId}/leave`, { method: "POST", body: "{}" });
+      window.dispatchEvent(new CustomEvent(CHANNEL_UPDATED, { detail: { channelId, left: true } }));
+      return "You left the conversation.";
+    }
+    const invitee = findInvitee(workspaceMembers, command.name);
+    if (invitee === "ambiguous") throw new Error(`More than one person is called ${command.name}. Use their email address instead.`);
+    if (!invitee) throw new Error(`No one in this workspace is called ${command.name}.`);
+    await request(`/api/channels/${channelId}/members`, { method: "POST", body: JSON.stringify({ userId: invitee.user.id }) });
+    return `Added ${invitee.user.name ?? invitee.user.email} to the conversation.`;
+  }
+
   useEffect(() => {
     onSendRef.current = handleSend;
   });
@@ -416,6 +468,7 @@ export function RichComposer({
 
   return (
     <div className={styles.composer}>
+      {notice && !error && <p role="status" className={styles.actionNote}>{notice}</p>}
       {error && (
         <p role="alert" className={styles.error}>
           <span>{error}</span>
