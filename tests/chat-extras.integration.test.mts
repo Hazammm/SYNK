@@ -8,8 +8,8 @@ if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL to a 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 const { db } = await import("../src/lib/db");
 const { createWorkspace, addMember } = await import("../src/features/workspaces/service");
-const { createChannel, deleteMessage, forwardMessage, joinChannel, listChannels, listMessages, sendMessage } = await import("../src/features/chat/service");
-const { updateChannelSettings } = await import("../src/features/chat/manage");
+const { createChannel, deleteMessage, forwardMessage, joinChannel, leaveChannel, listChannels, listMessages, sendMessage } = await import("../src/features/chat/service");
+const { getDraft, listDrafts, saveDraft, updateChannelSettings } = await import("../src/features/chat/manage");
 
 // admin: workspace admin. asra and bilal: members. outsider: another workspace.
 let admin: string, asra: string, bilal: string, outsider: string, workspaceId: string, otherWorkspaceId: string, generalId: string;
@@ -96,4 +96,45 @@ test("a forward survives the original being removed", async () => {
   const listed = (await listMessages(asra, generalId, {})).messages.find(message => message.id === copy.id);
   assert.equal(listed?.body, original.body);
   assert.equal(listed?.forwardedFrom, null);
+});
+
+const doc = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
+
+test("drafts are kept per person and conversation, newest first", async () => {
+  const design = await createChannel(asra, workspaceId, { name: `design-${randomUUID().slice(0, 6)}`, type: "PUBLIC" });
+  assert.deepEqual(await saveDraft(asra, generalId, { body: doc("Half a thought") }), { saved: true });
+  await saveDraft(asra, design.id, { body: doc("Mockups by Friday") });
+  await saveDraft(asra, design.id, { body: doc("Mockups by Thursday") }); // updating keeps one draft
+  assert.equal((await getDraft(asra, design.id)).body, doc("Mockups by Thursday"));
+  assert.deepEqual((await listDrafts(asra, workspaceId)).map(item => [item.place, item.snippet]), [[`#${design.name}`, "Mockups by Thursday"], ["#general", "Half a thought"]]);
+  assert.deepEqual(await listDrafts(bilal, workspaceId), []); // drafts are private
+  assert.equal((await getDraft(bilal, generalId)).body, "");
+});
+
+test("an empty draft is removed, and sending a message clears the draft", async () => {
+  const room = await createChannel(asra, workspaceId, { name: `room-${randomUUID().slice(0, 6)}`, type: "PUBLIC" });
+  await saveDraft(asra, room.id, { body: doc("Typing...") });
+  assert.deepEqual(await saveDraft(asra, room.id, { body: doc("   ") }), { saved: false });
+  assert.equal((await getDraft(asra, room.id)).body, "");
+
+  await saveDraft(asra, room.id, { body: doc("Will send this") });
+  const root = await post(asra, room.id, doc("Will send this"));
+  assert.equal((await getDraft(asra, room.id)).body, "");
+
+  await saveDraft(asra, room.id, { body: doc("Still drafting") });
+  await sendMessage(asra, room.id, { body: "A thread reply", clientMessageId: randomUUID(), parentId: root.id });
+  assert.equal((await getDraft(asra, room.id)).body, doc("Still drafting")); // thread replies leave it alone
+});
+
+test("drafts need access to the conversation, and leaving hides them", async () => {
+  const secret = await createChannel(asra, workspaceId, { name: `quiet-${randomUUID().slice(0, 6)}`, type: "PRIVATE" });
+  await assert.rejects(saveDraft(bilal, secret.id, { body: doc("Sneaky") }), status(403));
+  await assert.rejects(getDraft(outsider, generalId), status(403));
+  await assert.rejects(listDrafts(outsider, workspaceId), status(403));
+  await assert.rejects(saveDraft(asra, generalId, { body: "x".repeat(20_001) }), (error: unknown) => (error as Error).name === "ZodError");
+
+  const temp = await createChannel(bilal, workspaceId, { name: `temp-${randomUUID().slice(0, 6)}`, type: "PUBLIC" });
+  await saveDraft(bilal, temp.id, { body: doc("Before leaving") });
+  await leaveChannel(bilal, temp.id);
+  assert.deepEqual((await listDrafts(bilal, workspaceId)).map(item => item.channelId), []);
 });
