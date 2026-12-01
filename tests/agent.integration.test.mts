@@ -284,6 +284,33 @@ test("create_doc: writes a page as the caller, under a parent found by title", a
   assert.deepEqual((await buildAgentContext(admin, workspaceId)).projects[0].pages.sort(), ["Project brief", "Project budget", "Sprint 5 retro"]);
 });
 
+test("read_channel: reads recent messages only from channels the caller has joined", async () => {
+  const room = await createChannel(admin, workspaceId, { name: "design-review" });
+  await sendMessage(admin, room.id, { body: "We picked the green logo", clientMessageId: randomUUID() });
+  await sendMessage(admin, room.id, { body: "Asra owns the slides", clientMessageId: randomUUID() });
+  const old = await sendMessage(admin, room.id, { body: "Last month's note", clientMessageId: randomUUID() });
+  await db.message.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 3 * 24 * 3_600_000) } });
+
+  const read = succeeded(await run(admin, "read_channel", { channel: "#design-review" }));
+  const data = (read as { data: { channel: string; messages: { author: string; text: string }[] } }).data;
+  assert.equal(data.channel, "#design-review");
+  assert.deepEqual(data.messages.map(message => message.text), ["We picked the green logo", "Asra owns the slides"]); // oldest first, last 24 hours
+  assert.equal(data.messages[0].author, "Admin Person");
+  assert.match(read.summary, /^Read 2 messages from #design-review in the last day\.$/);
+  const week = succeeded(await run(admin, "read_channel", { channel: "design", hours: 168 }));
+  assert.equal((week as { data: { messages: unknown[] } }).data.messages.length, 3);
+
+  // Not joined, private, direct messages, unclear names and other workspaces all fail without reading anything.
+  const secret = await createChannel(admin, workspaceId, { name: "design-secret", isPrivate: true });
+  await sendMessage(admin, secret.id, { body: "Private plans", clientMessageId: randomUUID() });
+  failed(await run(khan, "read_channel", { channel: "design-secret" }), "not_found");
+  failed(await run(khan, "read_channel", { channel: "design-review" }), "not_found"); // not joined
+  failed(await run(admin, "read_channel", { channel: "design" }), "ambiguous");
+  failed(await run(admin, "read_channel", { channel: "nowhere" }), "not_found");
+  failed(await run(outsider, "read_channel", { channel: "general" }), "forbidden");
+  failed(await run(admin, "read_channel", { channel: "general", hours: 1000 }), "invalid");
+});
+
 test("search_workspace: finds tickets, pages and messages the caller can see, and nothing else", async () => {
   await createDoc(admin, projectId, { title: "Login design", content: "The login flow uses NextAuth." });
   const general = (await db.channel.findFirstOrThrow({ where: { workspaceId, name: "general" } })).id;
