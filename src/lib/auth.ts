@@ -5,6 +5,7 @@ import Credentials from "next-auth/providers/credentials";
 import GitHub from "next-auth/providers/github";
 import Google from "next-auth/providers/google";
 import { Bitbucket } from "./bitbucket-provider";
+import { oidcEnabled, oidcProvider } from "./oidc-provider";
 import { compare } from "bcryptjs";
 import { db } from "./db";
 import { credentialsSchema } from "./validation";
@@ -87,6 +88,7 @@ if (googleClientId && googleClientSecret) {
 // Optional code-host sign-in. A new person who signs in this way lands on the workspace setup form.
 if (process.env.GITHUB_ID && process.env.GITHUB_SECRET) providers.push(GitHub({ clientId: process.env.GITHUB_ID, clientSecret: process.env.GITHUB_SECRET }));
 if (process.env.BITBUCKET_ID && process.env.BITBUCKET_SECRET) providers.push(Bitbucket({ clientId: process.env.BITBUCKET_ID, clientSecret: process.env.BITBUCKET_SECRET }));
+if (oidcEnabled()) providers.push(oidcProvider());
 
 // What a code host returns with its token. Only these are columns on Account; Bitbucket also sends extras such as
 // "scopes" that Prisma would reject.
@@ -175,6 +177,8 @@ export const authOptions: NextAuthOptions = {
       }
       // Signing in again to GitHub or Bitbucket (for example to grant repository access) replaces the stored
       // token, which the adapter only saves the first time. The repository integration reads it.
+      // Single sign-on only accepts addresses the identity provider has verified.
+      if (account?.provider === "oidc" && ((profile as { email_verified?: boolean } | undefined)?.email_verified === false || !profile?.email)) return false;
       if (account?.provider === "github" || account?.provider === "bitbucket") {
         await db.account.updateMany({
           where: { provider: account.provider, providerAccountId: account.providerAccountId },
