@@ -6,12 +6,12 @@ import { messageOf, request } from "@/features/chat/client";
 import styles from "@/components/Synk.module.css";
 
 type Member = {
-  role: "ADMIN" | "MEMBER";
+  role: "ADMIN" | "MEMBER" | "GUEST";
   user: { id: string; name: string | null; email: string | null };
 };
 type PendingInvite = { id: string; email: string; expiresAt: string; createdAt: string };
 
-async function fetchWorkspaceMembers(workspaceId: string, role: "ADMIN" | "MEMBER") {
+async function fetchWorkspaceMembers(workspaceId: string, role: "ADMIN" | "MEMBER" | "GUEST") {
   const { members } = await request<{ members: Member[] }>(`/api/workspaces/${workspaceId}/members`);
   const invites = role === "ADMIN"
     ? (await request<{ invites: PendingInvite[] }>(`/api/workspaces/${workspaceId}/invites`)).invites
@@ -28,7 +28,7 @@ export default function WorkspaceMembers({
   inviteDeliveryFailed = false,
 }: {
   workspaceId: string;
-  role: "ADMIN" | "MEMBER";
+  role: "ADMIN" | "MEMBER" | "GUEST";
   userId: string;
   inviteDeliveryFailed?: boolean;
 }) {
@@ -40,6 +40,14 @@ export default function WorkspaceMembers({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [canInvite, setCanInvite] = useState(role === "ADMIN");
+  // Admins can invite a guest who only joins one channel ("" means a full member).
+  const [guestChannel, setGuestChannel] = useState("");
+  const [channels, setChannels] = useState<Array<{ id: string; name: string | null; type: string }>>([]);
+  useEffect(() => {
+    if (role !== "ADMIN") return;
+    request<{ channels: Array<{ id: string; name: string | null; type: string }> }>(`/api/workspaces/${workspaceId}/channels`)
+      .then(result => setChannels(result.channels.filter(channel => channel.type === "PUBLIC" || channel.type === "PRIVATE"))).catch(() => undefined);
+  }, [role, workspaceId]);
 
   const reload = useCallback(async () => {
     try {
@@ -82,7 +90,7 @@ export default function WorkspaceMembers({
     try {
       const result = await request<{ emailDelivery: { failedEmails: string[] } }>(`/api/workspaces/${workspaceId}/invites`, {
         method: "POST",
-        body: JSON.stringify({ emails: [email.trim().toLowerCase()] }),
+        body: JSON.stringify({ emails: [email.trim().toLowerCase()], ...(guestChannel && { guestChannelIds: [guestChannel] }) }),
       });
       setEmail("");
       setNotice(result.emailDelivery.failedEmails.length
@@ -140,6 +148,10 @@ export default function WorkspaceMembers({
       <p className={styles.subtle}>{canInvite ? "Invite people to collaborate in this workspace." : "People in this workspace. Ask an admin to invite someone."}</p>
       {canInvite && <form className={styles.inviteForm} onSubmit={sendInvite}>
         <Input aria-label="Teammate email" type="email" placeholder="teammate@company.com" required maxLength={254} value={email} onChange={event => setEmail(event.target.value)} />
+        {role === "ADMIN" && <select aria-label="Invite as" value={guestChannel} onChange={event => setGuestChannel(event.target.value)}>
+          <option value="">Member</option>
+          {channels.map(channel => <option key={channel.id} value={channel.id}>Guest in #{channel.name}</option>)}
+        </select>}
         <Button variant="primary" type="submit" disabled={!!busy}>{busy === "invite" ? "Sending…" : "Send invite"}</Button>
       </form>}
       {inviteDeliveryFailed && <p className={styles.memberNotice}>Some invite emails could not be delivered. Resend them below.</p>}
@@ -151,7 +163,7 @@ export default function WorkspaceMembers({
         return <div className={styles.memberRow} key={member.user.id}>
           <span className={styles.memberAvatar} aria-hidden="true">{initials}</span>
           <span className={styles.memberDetails}><strong>{name}</strong><small>{member.user.email}</small></span>
-          <Badge tone={member.role === "ADMIN" ? "action" : "neutral"}>{member.role === "ADMIN" ? "Admin" : "Member"}</Badge>
+          <Badge tone={member.role === "ADMIN" ? "action" : "neutral"}>{member.role === "ADMIN" ? "Admin" : member.role === "GUEST" ? "Guest" : "Member"}</Badge>
           {role === "ADMIN" && member.user.id !== userId && <Button className={styles.memberAction} disabled={!!busy} onClick={() => void removeMember(member.user.id)}>Remove</Button>}
         </div>;
       })}

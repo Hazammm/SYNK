@@ -64,7 +64,7 @@ export default function PeopleDirectory({ workspaceId, viewerId, canManage = fal
           <Avatar initials={initialsOf(person.name ?? "")} src={person.image} online={person.online} paused={isPaused(person.status)} />
           <div>
             <strong>{person.name ?? "Member"}{person.pronouns && <small> ({person.pronouns})</small>}</strong>
-            <span>{person.title || (person.role === "ADMIN" ? "Workspace admin" : "Member")}</span>
+            <span>{person.title || (person.role === "ADMIN" ? "Workspace admin" : person.role === "GUEST" ? "Guest" : "Member")}</span>
             <span className={styles.presence}>{person.online ? "Online" : person.status.away ? "Away" : "Offline"}{person.role === "ADMIN" && person.title ? " · Admin" : ""}</span>
           </div>
         </div>
