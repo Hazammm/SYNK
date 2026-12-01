@@ -499,6 +499,10 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
   } catch {
     // Rate-limited or unfurl failed; the message itself still sent.
   }
+  // Outgoing webhooks for the channel, in the background; a slow or broken receiver never affects sending.
+  void import("../apps/platform").then(platform => platform.deliverOutgoing(message)).catch(() => undefined);
+  // Workflow rules for the channel, also in the background.
+  void import("../workflows/service").then(workflows => workflows.runWorkflows(message)).catch(() => undefined);
 
   return message;
 }

@@ -6,6 +6,8 @@ import { Button, Input } from "@/components/Primitives";
 import { messageOf, request } from "@/lib/client-http";
 import type { ChannelSummary } from "@/lib/chat-types";
 import type { DirectoryApp } from "./directory";
+import PlatformPanels from "./PlatformPanels";
+import WorkflowPanel from "./WorkflowPanel";
 import styles from "./Apps.module.css";
 
 type AppItem = { id: string; kind: "webhook" | "codehost"; name: string; detail: string; channelId: string | null; lastUsedAt: string | null };
@@ -85,5 +87,7 @@ export default function AppsView({ workspaceId, directory = [] }: { workspaceId:
       </li>)}
     </ul>
     {apps && apps.length === 0 && <p className={styles.muted}>No webhooks yet. Create one above, or link GitHub or Bitbucket from a project.</p>}
+    <PlatformPanels workspaceId={workspaceId} channels={channels} />
+    <WorkflowPanel workspaceId={workspaceId} channels={channels} />
   </div>;
 }
