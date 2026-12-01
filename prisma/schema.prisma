@@ -302,6 +302,7 @@ model Channel {
   messages           Message[]
   drafts             Draft[]
   announcedRepositories Repository[]
+  docs               ChannelDoc[]
   pins               Pin[]
   scheduledMessages  ScheduledMessage[]
   incomingWebhooks   IncomingWebhook[]
@@ -649,6 +650,7 @@ model Doc {
   project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   parent         Doc?     @relation("DocTree", fields: [parentId, projectId], references: [id, projectId], onDelete: Cascade)
   children       Doc[]    @relation("DocTree")
+  channelPins    ChannelDoc[]
   createdBy      User?    @relation("DocCreator", fields: [createdById], references: [id], onDelete: SetNull)
   lastEditedBy   User?    @relation("DocEditor", fields: [lastEditedById], references: [id], onDelete: SetNull)
 
@@ -924,4 +926,17 @@ model AuditLog {
   actor       User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
 
   @@index([workspaceId, createdAt])
+}
+
+// A project page pinned to a channel, shown in the channel's Docs panel. Each person still needs access to the
+// page's project to open it.
+model ChannelDoc {
+  channelId  String
+  docId      String
+  pinnedById String?
+  createdAt  DateTime @default(now())
+  channel    Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  doc        Doc      @relation(fields: [docId], references: [id], onDelete: Cascade)
+
+  @@id([channelId, docId])
 }
