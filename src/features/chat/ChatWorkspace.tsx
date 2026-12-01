@@ -26,7 +26,7 @@ import {
   Bell, BellOff, Bookmark, Headphones, MessagesSquare, Settings2, Archive, Forward, FilePen, Star, BookOpen,
 } from "lucide-react";
 import { Avatar, Button, Input } from "@/components/Primitives";
-import { INLINE_ATTACHMENT_TYPES, type ChannelSummary, type ChatAttachment, type ChatMessage, type ChatReaction, type WorkspaceSummary } from "@/lib/chat-types";
+import { INLINE_ATTACHMENT_TYPES, PLAYABLE_ATTACHMENT_TYPES, type ChannelSummary, type ChatAttachment, type ChatMessage, type ChatReaction, type WorkspaceSummary } from "@/lib/chat-types";
 import { extractPlainText } from "@/lib/validation";
 import type { WorkspaceSearchResult } from "@/features/search/service";
 
@@ -2008,6 +2008,11 @@ function MessageCard({
                 );
               }
 
+              if (PLAYABLE_ATTACHMENT_TYPES.includes(att.mimeType)) {
+                return att.mimeType.startsWith("video/")
+                  ? <video key={att.id} className={styles.clip} src={url} controls preload="metadata" aria-label={att.fileName} />
+                  : <audio key={att.id} className={styles.clip} src={url} controls preload="metadata" aria-label={att.fileName} />;
+              }
               return <FileCard key={att.id} file={att} />;
             })}
           </div>
