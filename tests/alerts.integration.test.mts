@@ -12,7 +12,8 @@ const { createWorkspace, addMember } = await import("../src/features/workspaces/
 const { createChannel, joinChannel, listChannels, sendMessage } = await import("../src/features/chat/service");
 const { setChannelMuted } = await import("../src/features/chat/manage");
 const { getAccount, updateProfile } = await import("../src/features/account/service");
-const { listNotifications } = await import("../src/features/notifications/service");
+const { announceNotifications, listNotifications } = await import("../src/features/notifications/service");
+const { setRealtime } = await import("../src/lib/realtime");
 
 // admin: workspace admin. asra and bilal: members.
 let admin: string, asra: string, bilal: string, workspaceId: string, generalId: string;
@@ -71,4 +72,43 @@ test("muted channels, channels you are not in, and the mentions switch stop keyw
   await post(asra, generalId, "deploy now");
   assert.deepEqual(await alertTypes(bilal), []);
   await updateProfile(bilal, { notifications: { mentions: true } });
+});
+
+const sessionOf = async (userId: string) => (await db.loginSession.create({ data: { userId, expiresAt: new Date(Date.now() + 3_600_000) } })).id;
+
+test("quiet hours are saved as times and can be turned off", async () => {
+  await updateProfile(asra, { quietHours: { from: "22:00", to: "08:00" } });
+  assert.deepEqual((await getAccount(asra, await sessionOf(asra))).quietHours, { from: "22:00", to: "08:00" });
+  await assert.rejects(updateProfile(asra, { quietHours: { from: "25:00", to: "08:00" } }), (error: unknown) => (error as Error).name === "ZodError");
+  await assert.rejects(updateProfile(asra, { quietHours: { from: "09:00", to: "09:00" } }), (error: unknown) => (error as Error).name === "ZodError");
+  await updateProfile(asra, { quietHours: null });
+  assert.equal((await getAccount(asra, await sessionOf(asra))).quietHours, null);
+});
+
+test("during quiet hours the alert is kept but does not pop up", async () => {
+  const popups: Array<{ userId: string; shown: boolean }> = [];
+  setRealtime({
+    publish: async () => {}, disconnectSession: () => {}, revokeUser: () => {},
+    notifyUser: async (userId, announcement) => { popups.push({ userId, shown: announcement !== null }); },
+  });
+  try {
+    // A window covering every minute of the day except one, so the test does not depend on the clock.
+    const now = new Date();
+    const minute = now.getUTCHours() * 60 + now.getUTCMinutes();
+    const clock = (value: number) => `${String(Math.floor(value / 60) % 24).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+    await db.user.update({ where: { id: bilal }, data: { timezone: "UTC" } });
+    await updateProfile(bilal, { quietHours: { from: clock(minute), to: clock((minute + 1439) % 1440) } });
+    await clearAlerts(bilal);
+    await post(asra, generalId, "@Bilal Ahmed are you there?");
+    const ids = (await db.notification.findMany({ where: { recipientId: bilal }, select: { id: true } })).map(row => row.id);
+    assert.equal(ids.length, 1); // kept in the list
+    assert.deepEqual(popups.filter(item => item.userId === bilal), [{ userId: bilal, shown: false }]); // sending announced it, quietly
+
+    await updateProfile(bilal, { quietHours: null });
+    popups.length = 0;
+    await announceNotifications(ids);
+    assert.deepEqual(popups.filter(item => item.userId === bilal), [{ userId: bilal, shown: true }]);
+  } finally {
+    setRealtime(undefined);
+  }
 });
