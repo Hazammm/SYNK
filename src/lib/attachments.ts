@@ -8,7 +8,11 @@ import { INLINE_ATTACHMENT_TYPES } from "./chat-types";
 
 const UPLOAD_DIR = join(process.cwd(), ".uploads");
 
-export const MAX_ATTACHMENT_SIZE_BYTES = 10 * 1024 * 1024; // 10MB
+// The largest file a person can upload, set with MAX_UPLOAD_MB (default 25, at most 100 because uploads are held in
+// memory while they are saved).
+const uploadMb = Math.min(Math.max(Number(process.env.MAX_UPLOAD_MB) || 25, 1), 100);
+export const MAX_ATTACHMENT_SIZE_BYTES = uploadMb * 1024 * 1024;
+export const TOO_LARGE = `Files can be up to ${uploadMb} MB.`;
 
 export async function saveAttachment(
   userId: string,
@@ -18,7 +22,7 @@ export async function saveAttachment(
   await requireWorkspace(userId, workspaceId);
 
   if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
-    throw new AppError(400, "File exceeds maximum size limit of 10MB.");
+    throw new AppError(400, TOO_LARGE);
   }
 
   const bytes = Buffer.from(await file.arrayBuffer());
