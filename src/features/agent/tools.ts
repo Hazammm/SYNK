@@ -224,8 +224,8 @@ const searchWorkspaceTool = defineTool({
   schema: z.object({ query: text(200) }).strict(),
   async run({ userId, workspaceId }, args) {
     const results = await searchWorkspace(userId, workspaceId, { query: args.query });
-    const counts = (["ticket", "doc", "message"] as const).map(type => [type, results.filter(result => result.type === type).length] as const);
-    const label = { ticket: ["ticket", "tickets"], doc: ["page", "pages"], message: ["message", "messages"] };
+    const counts = (["ticket", "doc", "message", "file", "person"] as const).map(type => [type, results.filter(result => result.type === type).length] as const);
+    const label = { ticket: ["ticket", "tickets"], doc: ["page", "pages"], message: ["message", "messages"], file: ["file", "files"], person: ["person", "people"] };
     const found = counts.filter(([, count]) => count).map(([type, count]) => `${count} ${label[type][count === 1 ? 0 : 1]}`);
     return {
       ok: true, summary: found.length ? `Found ${found.join(", ")} matching “${args.query}”.` : `Nothing matched “${args.query}”.`,
