@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type WorkspaceRole } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { db } from "@/lib/db";
 import { AppError } from "@/lib/errors";
@@ -27,8 +27,13 @@ async function deliverInvites(invites: Array<{ email: string; token: string; adm
 }
 
 export async function createInvites(actorId: string, workspaceId: string, input: unknown) {
-  const { emails } = inviteEmailsSchema.parse(input);
-  const member = await requireWorkspace(actorId, workspaceId);
+  const { emails, guestChannelIds } = inviteEmailsSchema.parse(input);
+  const member = await requireWorkspace(actorId, workspaceId, "workspace:member");
+  if (guestChannelIds) {
+    if (member.role !== "ADMIN") throw new AppError(403, "Only workspace admins can invite guests.");
+    const found = await db.channel.count({ where: { id: { in: guestChannelIds }, workspaceId, type: { in: ["PUBLIC", "PRIVATE"] }, archivedAt: null } });
+    if (found !== new Set(guestChannelIds).size) throw new AppError(400, "Choose channels in this workspace for the guest.");
+  }
   const policy = await db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { invitePolicy: true, allowedEmailDomains: true } });
   if (member.role !== "ADMIN" && policy.invitePolicy !== "EVERYONE") throw new AppError(403, "Only workspace admins can invite people here. Ask an admin to let everyone invite.");
   for (const email of emails) assertEmailAllowed(email, policy.allowedEmailDomains);
@@ -57,7 +62,8 @@ export async function createInvites(actorId: string, workspaceId: string, input:
         data: {
           workspaceId,
           email,
-          role: "MEMBER",
+          role: guestChannelIds ? "GUEST" : "MEMBER",
+          channelIds: guestChannelIds ?? [],
           tokenHash: hashInviteToken(token),
           expiresAt: new Date(Date.now() + inviteLifetimeMs),
           invitedById: actorId,
@@ -161,7 +167,22 @@ async function claimPendingInvite(tx: Prisma.TransactionClient, tokenHash: strin
   if (claim.count !== 1) throw new AppError(410, "This invite is no longer valid. Ask your admin for a new one.");
   return tx.invite.findUniqueOrThrow({
     where: { tokenHash },
-    select: { id: true, email: true, workspaceId: true, workspace: { select: { id: true, name: true } } },
+    select: { id: true, email: true, workspaceId: true, role: true, channelIds: true, workspace: { select: { id: true, name: true } } },
+  });
+}
+
+// Adds the person with the invite's role. Members can read every project; guests join only their channels.
+export async function joinFromInvite(tx: Prisma.TransactionClient, invitation: { workspaceId: string; role: WorkspaceRole; channelIds: string[] }, userId: string) {
+  await tx.membership.upsert({
+    where: { workspaceId_userId: { workspaceId: invitation.workspaceId, userId } },
+    create: { workspaceId: invitation.workspaceId, userId, role: invitation.role },
+    update: {},
+  });
+  if (invitation.role !== "GUEST") return grantProjectReadAccess(tx, invitation.workspaceId, userId);
+  const channels = await tx.channel.findMany({ where: { id: { in: invitation.channelIds }, workspaceId: invitation.workspaceId, type: { in: ["PUBLIC", "PRIVATE"] } }, select: { id: true } });
+  await tx.channelMember.createMany({
+    data: channels.map(channel => ({ channelId: channel.id, workspaceId: invitation.workspaceId, userId, role: "MEMBER" as const, lastReadAt: new Date() })),
+    skipDuplicates: true,
   });
 }
 
@@ -196,10 +217,7 @@ export async function acceptInvite(inputToken: unknown, input: unknown) {
           data: { name, email: invitation.email, passwordHash },
           select: { id: true, name: true, email: true },
         });
-        await tx.membership.create({
-          data: { userId: user.id, workspaceId: invitation.workspaceId, role: "MEMBER" },
-        });
-        await grantProjectReadAccess(tx, invitation.workspaceId, user.id);
+        await joinFromInvite(tx, invitation, user.id);
         await tx.user.update({
           where: { id: user.id },
           data: { lastActiveWorkspaceId: invitation.workspaceId },
@@ -244,12 +262,7 @@ export async function acceptInviteForExistingUser(inputToken: unknown, userId: s
     }
     const google = await tx.account.findFirst({ where: { userId, provider: "google" }, select: { id: true } });
     await assertCanJoinWorkspace(tx, invitation.workspaceId, user.email, Boolean(google));
-    await tx.membership.upsert({
-      where: { workspaceId_userId: { workspaceId: invitation.workspaceId, userId } },
-      create: { workspaceId: invitation.workspaceId, userId, role: "MEMBER" },
-      update: {},
-    });
-    await grantProjectReadAccess(tx, invitation.workspaceId, userId);
+    await joinFromInvite(tx, invitation, userId);
     await tx.user.update({
       where: { id: userId },
       data: { lastActiveWorkspaceId: invitation.workspaceId },

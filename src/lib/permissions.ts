@@ -5,7 +5,7 @@ import { idSchema } from "./validation";
 
 type Database = Prisma.TransactionClient;
 export type ProjectAction = "project:read" | "project:write" | "project:manage" | "ticket:read" | "ticket:write" | "ticket:comment" | "ticket:delete" | "board:manage" | "sprint:manage" | "doc:read" | "doc:write" | "time:read" | "time:log";
-export type Action = "workspace:read" | "workspace:manage" | "channel:read" | "channel:write" | ProjectAction;
+export type Action = "workspace:read" | "workspace:member" | "workspace:manage" | "channel:read" | "channel:write" | ProjectAction;
 export type AccessFacts = { role: WorkspaceRole | null; channelMember?: boolean; projectLevel?: "READ" | "WRITE" | null };
 
 // The single answer to "can this user perform this action on this resource?".
@@ -14,6 +14,8 @@ export function can(action: Action, facts: AccessFacts): boolean {
   if (!facts.role) return false;
   switch (action) {
     case "workspace:read": return true;
+    // Guests only use the channels they were invited to: no browsing, joining, creating channels or inviting.
+    case "workspace:member": return facts.role !== "GUEST";
     case "workspace:manage":
     // Creating projects and granting project access is a workspace admin task.
     case "project:manage": return facts.role === "ADMIN";
@@ -35,7 +37,7 @@ export function can(action: Action, facts: AccessFacts): boolean {
   }
 }
 
-export async function requireWorkspace(userId: string, workspaceId: string, action: "workspace:read" | "workspace:manage" = "workspace:read", database: Database = db) {
+export async function requireWorkspace(userId: string, workspaceId: string, action: "workspace:read" | "workspace:member" | "workspace:manage" = "workspace:read", database: Database = db) {
   idSchema.parse(workspaceId);
   const member = await database.membership.findUnique({ where: { workspaceId_userId: { workspaceId, userId } } });
   if (!can(action, { role: member?.role ?? null })) throw new AppError(403, "You do not have access to this workspace action.");
