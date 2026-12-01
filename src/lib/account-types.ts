@@ -14,6 +14,8 @@ export type Account = {
   hasPassword: boolean;
   providers: string[];
   notifications: NotificationPreferences;
+  // Words that alert this person when posted in their channels.
+  alertKeywords: string[];
   profile: ProfileDetails;
   status: PersonStatus;
   // Notifications are paused (snoozed or in focus mode) until this time, if set.
