@@ -48,7 +48,7 @@ import { isCustomReaction } from "@/lib/emoji-shortcode";
 import styles from "./Chat.module.css";
 
 type Member = {
-  role: "ADMIN" | "MEMBER";
+  role: "ADMIN" | "MEMBER" | "GUEST";
   user: { id: string; name: string | null; email: string | null; image?: string | null };
 };
 
@@ -229,6 +229,7 @@ function WorkspaceChannels({
   viewerId: string;
   onNewWorkspace: () => void;
 }) {
+  const guest = workspace.role === "GUEST"; // guests stay in the channels they were invited to
   const router = useRouter();
   const [channels, setChannels] = useState<ChannelSummary[]>([]);
   const [selected, setSelected] = useState(initialChannelId ?? "");
@@ -491,11 +492,11 @@ function WorkspaceChannels({
                 <div className={styles.sideMenu} role="menu" aria-label={workspace.name}>
                   <div className={styles.sideMenuHead}>
                     <span className={styles.sideMenuGlyph}>{workspace.name[0]?.toUpperCase() || "W"}</span>
-                    <span><strong>{workspace.name}</strong><small>{workspace.role === "ADMIN" ? "Workspace admin" : "Workspace member"}</small></span>
+                    <span><strong>{workspace.name}</strong><small>{workspace.role === "ADMIN" ? "Workspace admin" : workspace.role === "GUEST" ? "Guest" : "Workspace member"}</small></span>
                   </div>
                   <div className={styles.sideMenuDivider} />
-                  <button type="button" role="menuitem" onClick={() => runSideMenu(() => setCreating(true))}>Create a channel</button>
-                  <button type="button" role="menuitem" onClick={() => runSideMenu(() => setBrowsing(true))}>Browse channels</button>
+                  {!guest && <button type="button" role="menuitem" onClick={() => runSideMenu(() => setCreating(true))}>Create a channel</button>}
+                  {!guest && <button type="button" role="menuitem" onClick={() => runSideMenu(() => setBrowsing(true))}>Browse channels</button>}
                   <button type="button" role="menuitem" onClick={() => runSideMenu(() => setStartingDm(true))}>Start a direct message</button>
                   <div className={styles.sideMenuDivider} />
                   <button type="button" role="menuitem" onClick={() => runSideMenu(() => setShowMembers(true))}>Workspace members</button>
@@ -545,21 +546,21 @@ function WorkspaceChannels({
                   <ChevronDown size={14} aria-hidden="true" />
                   <strong>Channels</strong>
                 </button>
-                <div className={styles.headingActions}>
+                {!guest && <div className={styles.headingActions}>
                   <button className={styles.iconBtn} aria-label="Browse channels" title="Browse channels" onClick={() => setBrowsing(true)}>
                     <Compass size={14} />
                   </button>
                   <button className={styles.iconBtn} aria-label="Create channel" title="Create channel" onClick={() => setCreating(true)}>
                     <Plus size={15} />
                   </button>
-                </div>
+                </div>}
               </div>
 
               {loading && <p className={styles.role}>Loading channels…</p>}
 
               {textChannels.map(item => channelRow(item, folded.channels))}
 
-              {!folded.channels && (
+              {!folded.channels && !guest && (
                 <div className={styles.sideMenuWrap} data-side-menu>
                   <button type="button" className={styles.addRow} aria-haspopup="menu" aria-expanded={sideMenu === "channels"} onClick={() => toggleSideMenu("channels")}>
                     <span className={styles.addIcon}><Plus size={13} aria-hidden="true" /></span>

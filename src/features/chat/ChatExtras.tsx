@@ -9,7 +9,7 @@ import type { ChannelSummary, ChatMessage, DraftItem, SavedItem, ThreadSummary }
 import { messageOf, request } from "./client";
 import styles from "./Chat.module.css";
 
-type Member = { role: "ADMIN" | "MEMBER"; user: { id: string; name: string | null; email: string | null } };
+type Member = { role: "ADMIN" | "MEMBER" | "GUEST"; user: { id: string; name: string | null; email: string | null } };
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 // The address of a message: opening it jumps to the message in its channel.

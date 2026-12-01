@@ -42,7 +42,7 @@ import styles from "./Chat.module.css";
 const QUICK_EMOJIS = ["👍", "❤️", "😂", "🎉", "🚀", "👀", "🔥", "✨", "🙌", "💯"];
 
 type Member = {
-  role: "ADMIN" | "MEMBER";
+  role: "ADMIN" | "MEMBER" | "GUEST";
   user: { id: string; name: string | null; email: string | null; image?: string | null };
 };
 

@@ -28,7 +28,7 @@ const SECTIONS: Record<SettingsSection, { label: string; icon: typeof UserRound 
 const sectionOf = (value?: string): SettingsSection => SETTINGS_SECTIONS.find(section => section === value?.toLowerCase()) ?? "profile";
 
 // The workspace in the URL, when settings are opened inside one; Members is only shown then.
-type CurrentWorkspace = { id: string; role: "ADMIN" | "MEMBER"; userId: string };
+type CurrentWorkspace = { id: string; role: "ADMIN" | "MEMBER" | "GUEST"; userId: string };
 
 export default function SettingsView({ initialSection, workspace, inviteDeliveryFailed = false, welcomeEmailFailed = false }: {
   initialSection?: string;
@@ -233,7 +233,7 @@ function Workspaces({ account, onChanged }: { account: Account; onChanged: () =>
     {account.workspaces.length ? <ul className={styles.workspaces}>{account.workspaces.map(workspace => {
       const onlyAdmin = workspace.role === "ADMIN" && workspace.adminCount <= 1;
       return <li key={workspace.id}>
-        <span><strong>{workspace.name}</strong><small>{workspace.role === "ADMIN" ? "Admin" : "Member"} · {workspace.memberCount} {workspace.memberCount === 1 ? "member" : "members"}</small></span>
+        <span><strong>{workspace.name}</strong><small>{workspace.role === "ADMIN" ? "Admin" : workspace.role === "GUEST" ? "Guest" : "Member"} · {workspace.memberCount} {workspace.memberCount === 1 ? "member" : "members"}</small></span>
         <Link href={`/w/${workspace.id}/overview`}>Open</Link>
         <Button variant="quiet" disabled={busy || onlyAdmin} title={onlyAdmin ? "You are the only admin, so you can't leave yet." : undefined} onClick={() => leave(workspace)}>Leave</Button>
       </li>;
