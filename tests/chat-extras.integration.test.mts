@@ -9,7 +9,7 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 const { db } = await import("../src/lib/db");
 const { createWorkspace, addMember } = await import("../src/features/workspaces/service");
 const { createChannel, deleteMessage, forwardMessage, joinChannel, leaveChannel, listChannels, listMessages, sendMessage } = await import("../src/features/chat/service");
-const { getDraft, listDrafts, saveDraft, updateChannelSettings } = await import("../src/features/chat/manage");
+const { getDraft, listDrafts, saveDraft, setChannelStarred, updateChannelSettings } = await import("../src/features/chat/manage");
 
 // admin: workspace admin. asra and bilal: members. outsider: another workspace.
 let admin: string, asra: string, bilal: string, outsider: string, workspaceId: string, otherWorkspaceId: string, generalId: string;
@@ -137,4 +137,20 @@ test("drafts need access to the conversation, and leaving hides them", async () 
   await saveDraft(bilal, temp.id, { body: doc("Before leaving") });
   await leaveChannel(bilal, temp.id);
   assert.deepEqual((await listDrafts(bilal, workspaceId)).map(item => item.channelId), []);
+});
+
+test("stars are personal and need membership", async () => {
+  const lounge = await createChannel(asra, workspaceId, { name: `lounge-${randomUUID().slice(0, 6)}`, type: "PUBLIC" });
+  assert.deepEqual(await setChannelStarred(asra, lounge.id, true), { starred: true });
+  const starredFor = async (userId: string) => (await listChannels(userId, workspaceId)).find(channel => channel.id === lounge.id)?.starred;
+  assert.equal(await starredFor(asra), true);
+  await joinChannel(bilal, lounge.id);
+  assert.equal(await starredFor(bilal), false); // another person's star does not show for you
+  await setChannelStarred(asra, lounge.id, false);
+  assert.equal(await starredFor(asra), false);
+
+  const secret = await createChannel(asra, workspaceId, { name: `vault-${randomUUID().slice(0, 6)}`, type: "PRIVATE" });
+  await assert.rejects(setChannelStarred(bilal, secret.id, true), status(403));
+  await assert.rejects(setChannelStarred(outsider, generalId, true), status(403));
+  await assert.rejects(setChannelStarred(asra, lounge.id, "yes"), (error: unknown) => (error as Error).name === "ZodError");
 });
