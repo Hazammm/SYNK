@@ -15,6 +15,10 @@ This work closes the gaps found in the Synk vs Slack comparison and the review n
 | Announcement-only | Only admins and the creator post new messages; everyone can still reply in threads. |
 | Archive | History stays readable, but nobody can post until it is unarchived. |
 | Mute | The bell in the channel header. A muted conversation only alerts you when you are @mentioned by name. |
+| Forward | The arrow on a message opens a picker of the conversations you belong to. The copy says "Forwarded from #channel", naming the channel only if it is public. You must be able to read the original, and the target's posting rules apply. Polls and deleted messages can't be forwarded. |
+| Drafts | Text you leave unsent is saved a second after you stop typing and comes back when you reopen the conversation. **Drafts** in the sidebar lists them; sending the message, or emptying the box, removes the draft. Drafts are stored on the server, so they follow you between devices. |
+| Starred | The star in the channel header puts a channel or direct message in a **Starred** section at the top of your sidebar. Stars are personal. |
+| Slash commands | `/away`, `/back`, `/status [emoji] text`, `/status clear`, `/mute`, `/unmute`, `/leave` and `/invite @Full Name` (or an email address), next to `/remind`, `/topic`, `/shrug` and `/clear`. Each uses an existing endpoint, so the usual permission checks apply. |
 | Mentions | `@Full Name` works for names with spaces, as do `@channel` and `@here`. |
 | Presence | Green dots show who is online as soon as chat opens, not only people who connect afterwards. Away people show as offline. |
 
