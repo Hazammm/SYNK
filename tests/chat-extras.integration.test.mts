@@ -154,3 +154,35 @@ test("stars are personal and need membership", async () => {
   await assert.rejects(setChannelStarred(outsider, generalId, true), status(403));
   await assert.rejects(setChannelStarred(asra, lounge.id, "yes"), (error: unknown) => (error as Error).name === "ZodError");
 });
+
+test("pages pinned to a channel show only to people who can open their project", async () => {
+  const { createProject, setProjectAccess } = await import("../src/features/projects/service");
+  const { createDoc } = await import("../src/features/docs/service");
+  const { listChannelDocs, pinChannelDoc, unpinChannelDoc } = await import("../src/features/chat/channel-docs");
+  const project = await createProject(admin, workspaceId, { name: "Docs project", key: `D${randomUUID().slice(0, 4).toUpperCase().replace(/[^A-Z]/g, "Q")}` });
+  await setProjectAccess(admin, project.id, { userId: asra, level: "READ" });
+  const doc = await createDoc(admin, project.id, { title: "Launch plan" });
+  const room = await createChannel(asra, workspaceId, { name: `launch-${randomUUID().slice(0, 6)}`, type: "PUBLIC" });
+  await joinChannel(bilal, room.id);
+
+  await assert.rejects(pinChannelDoc(bilal, room.id, { docId: doc.id }), status(404)); // Bilal cannot open the project
+  assert.deepEqual(await pinChannelDoc(asra, room.id, { docId: doc.id }), { pinned: true });
+  await pinChannelDoc(asra, room.id, { docId: doc.id }); // pinning twice keeps one pin
+  assert.deepEqual((await listChannelDocs(asra, room.id)).map(item => [item.title, item.project]), [["Launch plan", "Docs project"]]);
+  assert.match((await listChannelDocs(asra, room.id))[0].url, new RegExp(`^/w/${workspaceId}/docs\\?projectId=`));
+  assert.deepEqual(await listChannelDocs(bilal, room.id), []); // in the channel, but no project access
+  await assert.rejects(listChannelDocs(outsider, room.id), status(403));
+
+  const elsewhere = await createWorkspace(outsider, { name: "Other docs" });
+  try {
+    const otherProject = await createProject(outsider, elsewhere.id, { name: "Theirs", key: "THR" });
+    const theirs = await createDoc(outsider, otherProject.id, { title: "Their page" });
+    await assert.rejects(pinChannelDoc(asra, room.id, { docId: theirs.id }), status(404)); // another workspace's page
+  } finally {
+    await db.workspace.delete({ where: { id: elsewhere.id } });
+  }
+
+  await assert.rejects(unpinChannelDoc(outsider, room.id, doc.id), status(403));
+  assert.deepEqual(await unpinChannelDoc(bilal, room.id, doc.id), { unpinned: true }); // any member can tidy the list
+  await assert.rejects(unpinChannelDoc(asra, room.id, doc.id), status(404));
+});
