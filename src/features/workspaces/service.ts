@@ -5,6 +5,7 @@ import { AppError } from "../../lib/errors";
 import { realtime } from "../../lib/realtime";
 import { createBoardRecord, revokeProjectAccess } from "../projects/service";
 import { assertCanJoinWorkspace } from "./join-guard";
+import { audit } from "../audit/service";
 
 export async function listWorkspaces(userId: string) {
   const memberships = await db.membership.findMany({ where: { userId }, include: { workspace: true }, orderBy: { createdAt: "asc" } });
@@ -51,13 +52,14 @@ export async function removeMember(actorId: string, workspaceId: string, userId:
   await db.$transaction(async tx => {
     await requireWorkspace(actorId, workspaceId, "workspace:manage", tx);
     if (actorId === userId) throw new AppError(400, "Admins cannot remove themselves from the workspace.");
-    const target = await tx.membership.findUnique({ where: { workspaceId_userId: { workspaceId, userId } } });
+    const target = await tx.membership.findUnique({ where: { workspaceId_userId: { workspaceId, userId } }, include: { user: { select: { name: true, email: true } } } });
     if (!target) throw new AppError(404, "Workspace member not found.");
     if (target?.role === "ADMIN") throw new AppError(400, "Admin removal is not supported here.");
     await tx.membership.delete({ where: { workspaceId_userId: { workspaceId, userId } } });
     // Leaving the workspace also ends project access and ticket assignments inside it.
     const projects = await tx.project.findMany({ where: { workspaceId }, select: { id: true } });
     await revokeProjectAccess(tx, userId, projects.map(project => project.id));
+    await audit({ workspaceId, actorId, action: "member.removed", target: target.user.name ?? target.user.email ?? "A member" }, tx);
   });
   realtime()?.revokeUser(userId);
   return { removed: true };
