@@ -1334,16 +1334,38 @@ function ChannelFilesList({ channelId }: { channelId: string }) {
   return (
     <>
       {files.map(file => (
-        <a key={file.id} href={file.url ?? `/api/attachments/${file.id}`} download className={styles.fileCard}>
-          <FileText size={18} />
-          <div className={styles.fileInfo}>
-            <span className={styles.fileName}>{file.fileName}</span>
-            <span className={styles.fileSize}>{formatFileSize(file.size)}</span>
-          </div>
-          <Download size={15} className={styles.fileDownload} aria-hidden="true" />
-        </a>
+        <FileCard key={file.id} file={file} />
       ))}
     </>
+  );
+}
+
+// A file that is not an image. A PDF opens in the browser's viewer in a new tab and keeps a separate download
+// button; any other file downloads.
+function FileCard({ file }: { file: { id: string; fileName: string; size: number; mimeType?: string; url?: string } }) {
+  const url = file.url ?? `/api/attachments/${file.id}`;
+  const details = (
+    <>
+      <FileText size={18} aria-hidden="true" />
+      <span className={styles.fileInfo}>
+        <span className={styles.fileName}>{file.fileName}</span>
+        <span className={styles.fileSize}>{formatFileSize(file.size)}</span>
+      </span>
+    </>
+  );
+  if (file.mimeType !== "application/pdf") {
+    return (
+      <a href={url} download={file.fileName} className={styles.fileCard}>
+        {details}
+        <Download size={14} className={styles.fileDownload} aria-hidden="true" />
+      </a>
+    );
+  }
+  return (
+    <span className={styles.fileCard}>
+      <a href={`${url}?preview=1`} target="_blank" rel="noopener noreferrer" className={styles.filePreview} aria-label={`Preview ${file.fileName}`}>{details}</a>
+      <a href={url} download={file.fileName} className={styles.fileDownload} aria-label={`Download ${file.fileName}`}><Download size={14} aria-hidden="true" /></a>
+    </span>
   );
 }
 
@@ -1969,16 +1991,7 @@ function MessageCard({
                 );
               }
 
-              return (
-                <a key={att.id} href={url} download={att.fileName} className={styles.fileCard}>
-                  <FileText size={18} />
-                  <div className={styles.fileInfo}>
-                    <span className={styles.fileName}>{att.fileName}</span>
-                    <span className={styles.fileSize}>{formatFileSize(att.size)}</span>
-                  </div>
-                  <Download size={14} className={styles.fileDownload} aria-hidden="true" />
-                </a>
-              );
+              return <FileCard key={att.id} file={att} />;
             })}
           </div>
         )}

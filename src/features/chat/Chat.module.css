@@ -2292,3 +2292,4 @@ button.pinCard { display: block; width: 100%; margin-bottom: 6px; color: inherit
 .check { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: var(--t-sm); }
 .forwardedNote { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; color: var(--muted); font-size: var(--t-xs); }
 .slackComposerBox.dropTarget { border-color: var(--accent); border-style: dashed; box-shadow: 0 0 0 2px var(--accent-soft); }
+.filePreview { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
