@@ -8,7 +8,7 @@ import { rateLimit } from "../../lib/rate-limit";
 import { getProject, listProjects } from "../projects/service";
 import { createTicket, findTicketByKey, getTicket, updateTicket } from "../tickets/service";
 import { createDoc } from "../docs/service";
-import { searchWorkspace } from "../search/service";
+import { searchWorkspace, type WorkspaceSearchResult } from "../search/service";
 import { isNone, isSelf, matchByName, ticketKeyPattern } from "./resolve";
 import type { AgentChange, AgentFailureCode, AgentTarget, AgentToolFailure, AgentToolResult, AgentToolSuccess } from "../../lib/agent-types";
 import type { BoardSummary, Priority, ProjectDetail, ProjectSummary, TicketDetail } from "../../lib/ticket-types";
@@ -220,6 +220,15 @@ const createDocTool = defineTool({
 
 // ── search_workspace ─────────────────────────────────────────────────────────
 
+// Where a search result opens in Synk, so the model can link the message, page or ticket it quotes.
+function resultUrl(workspaceId: string, result: WorkspaceSearchResult) {
+  if (result.type === "message") return `/w/${workspaceId}/chat/${result.channelId}?message=${result.threadRootId ?? result.id}`;
+  if (result.type === "file") return `/w/${workspaceId}/chat/${result.channelId}?message=${result.threadRootId ?? result.messageId}`;
+  if (result.type === "doc") return `/w/${workspaceId}/docs?projectId=${result.projectId}&doc=${result.id}`;
+  if (result.type === "ticket") return `/w/${workspaceId}/board?projectId=${result.projectId}&boardId=${result.boardId}&ticket=${result.id}`;
+  return `/w/${workspaceId}/people?q=${encodeURIComponent(result.title)}`;
+}
+
 const searchWorkspaceTool = defineTool({
   mutates: false,
   schema: z.object({ query: text(200) }).strict(),
@@ -230,7 +239,7 @@ const searchWorkspaceTool = defineTool({
     const found = counts.filter(([, count]) => count).map(([type, count]) => `${count} ${label[type][count === 1 ? 0 : 1]}`);
     return {
       ok: true, summary: found.length ? `Found ${found.join(", ")} matching “${args.query}”.` : `Nothing matched “${args.query}”.`,
-      data: { results: results.map(({ score, ...result }) => ({ ...result, score: Math.round(score * 100) / 100 })) },
+      data: { results: results.map(result => ({ ...result, score: Math.round(result.score * 100) / 100, url: resultUrl(workspaceId, result) })) },
     };
   },
 });
