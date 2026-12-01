@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { db } from "../../lib/db";
 import { AppError } from "../../lib/errors";
 import { requireChannel, requireWorkspace } from "../../lib/permissions";
+import { audit } from "../audit/service";
 import { incomingWebhookSchema, webhookPostSchema } from "../../lib/validation";
 import { sendMessage } from "../chat/service";
 import { CODE_HOSTS } from "../../lib/code-host-types";
@@ -62,6 +63,7 @@ export async function createWebhook(userId: string, workspaceId: string, input: 
       createdById: userId,
     },
   });
+  await audit({ workspaceId, actorId: userId, action: "app.created", target: `Incoming webhook "${row.name}" for #${channel.name}` });
   const origin = new URL(process.env.NEXTAUTH_URL ?? "http://localhost:3000").origin;
   return {
     webhook: {
@@ -76,8 +78,10 @@ export async function createWebhook(userId: string, workspaceId: string, input: 
 
 export async function deleteWebhook(userId: string, workspaceId: string, webhookId: string) {
   await requireWorkspace(userId, workspaceId, "workspace:manage");
+  const hook = await db.incomingWebhook.findFirst({ where: { id: webhookId, workspaceId }, select: { name: true } });
   const result = await db.incomingWebhook.deleteMany({ where: { id: webhookId, workspaceId } });
   if (!result.count) throw new AppError(404, "Webhook not found.");
+  await audit({ workspaceId, actorId: userId, action: "app.deleted", target: `Incoming webhook "${hook?.name ?? "webhook"}"` });
   return { removed: true };
 }
 
