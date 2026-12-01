@@ -36,7 +36,7 @@ import { RichComposer } from "./RichComposer";
 import Modal from "@/components/Modal";
 import type { DirectoryPerson } from "@/lib/people-types";
 import { isPaused, type PersonStatus } from "@/lib/account-types";
-import { STATUS_CHANGED } from "@/lib/events";
+import { CHANNEL_UPDATED, STATUS_CHANGED } from "@/lib/events";
 import { ChannelSettingsModal, MessageExtraActions, SavedList, ThreadsInbox } from "./ChatExtras";
 import { TiptapRenderer } from "./TiptapRenderer";
 import { HuddleDock, HuddleHeaderButton, huddleActive, useHuddleSession, type HuddleSession } from "./HuddleBar";
@@ -349,6 +349,21 @@ function WorkspaceChannels({
   function handleChannelChanged(updated: ChannelSummary) {
     setChannels(current => current.map(c => (c.id === updated.id ? { ...c, ...updated } : c)));
   }
+
+  // /mute, /unmute and /leave in the composer update the sidebar without a reload.
+  useEffect(() => {
+    const updated = (event: Event) => {
+      const { channelId, muted, left } = (event as CustomEvent<{ channelId: string; muted?: boolean; left?: boolean }>).detail;
+      if (left) {
+        setChannels(current => current.filter(c => c.id !== channelId));
+        router.push(`/w/${workspace.id}/chat`, { scroll: false });
+      } else if (muted !== undefined) {
+        setChannels(current => current.map(c => (c.id === channelId ? { ...c, muted } : c)));
+      }
+    };
+    window.addEventListener(CHANNEL_UPDATED, updated);
+    return () => window.removeEventListener(CHANNEL_UPDATED, updated);
+  }, [router, workspace.id]);
 
   useEffect(() => {
     request<{ members: Member[] }>(`/api/workspaces/${workspace.id}/members`)
