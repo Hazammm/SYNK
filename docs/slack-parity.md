@@ -87,6 +87,14 @@ Sign-up asks "What will you use Synk for?" (optional).
 * **Install Synk**: Synk has a web app manifest and a service worker, so Chrome and Edge offer **Install**, and iOS offers **Add to Home Screen**. It opens in its own window. Pages and data still come from the server; nothing is cached for offline use yet.
 * **Apps** lists the built-in integrations (incoming webhooks, GitHub, Bitbucket, Google Drive, Synk AI, email, the installable app), whether this server has them set up, and where to find each one.
 
+## API, outgoing webhooks and workflows
+
+Workspace admins manage these on the **Apps** page.
+
+* **API tokens**: a script calls `GET /api/v1/channels` and `POST /api/v1/messages` with `Authorization: Bearer <token>`. Its posts are labelled with the token's name. A token is shown once and can be deleted.
+* **Outgoing webhooks**: each new message in a public channel is sent as JSON to an https address. The body is signed (`X-Synk-Signature: sha256=<HMAC-SHA256 of the body>`), and private network addresses are refused.
+* **Workflow rules**: when a message in a channel contains a word, post a message in another channel (`{author}` and `{text}` are filled in) or create a ticket on a board. Rules run as the admin who made them. Posts by apps and workflows never set off rules or outgoing webhooks, so rules cannot loop.
+
 ## Pages in channels
 
 The **Pages** button in a channel's header opens a panel of project pages pinned to that conversation. Anyone in the channel who can open a page can pin it; each person only sees pages whose project they can open.
@@ -107,5 +115,5 @@ A workspace admin can choose a channel for each linked repository (**Board**, **
 | Large calls | Huddles connect everyone directly (peer to peer), which suits small groups of about 4. Bigger calls, and people behind strict firewalls, need a media server (SFU) and TURN hosting. |
 | Paid plans | Need a payment provider and pricing decisions. |
 | Dropbox and OneDrive | Need developer app registrations. Google Drive is already connected. |
-| SSO/SCIM, eDiscovery, legal hold | Enterprise features that need an identity provider and compliance work. |
-| Native mobile and desktop apps, an app directory, translations | Separate products; the web app is responsive. |
+| SSO/SCIM | Enterprise features that need an identity provider and compliance work. |
+| Native mobile and desktop apps, translations | Separate products; the web app is responsive. |

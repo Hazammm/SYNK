@@ -1608,8 +1608,9 @@ function Feed({
         lastAuthorId = ""; // Reset grouping after date divider
       }
 
-      // Group consecutive messages by same author within 5 minutes
-      const authorId = msg.authorId ?? msg.sender.id;
+      // Group consecutive messages by same author within 5 minutes. A post by an app or workflow in someone's
+      // name is a different sender, so it keeps its own header and its "via" label.
+      const authorId = `${msg.authorId ?? msg.sender.id}|${msg.viaApp ?? ""}`;
       const isGrouped = authorId === lastAuthorId && msgTime - lastTime < 5 * 60 * 1000;
 
       items.push(
