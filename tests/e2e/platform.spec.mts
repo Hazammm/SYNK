@@ -42,7 +42,20 @@ test("an admin creates an API token on the Apps page and posts with it", async (
   expect(posted.status()).toBe(201);
   await script.dispose();
 
+  // A workflow rule: when #general says "incident", post a note in #general.
+  const rules = page.locator("form").filter({ has: page.getByRole("button", { name: "Add rule" }) });
+  await rules.getByLabel("Name").fill("Incident note");
+  await rules.getByLabel("Channel to watch").selectOption({ label: "#general" });
+  await rules.getByLabel("contains the word").fill("incident");
+  await rules.getByLabel("Channel to post in").selectOption({ label: "#general" });
+  await rules.getByRole("button", { name: "Add rule" }).click();
+  await expect(page.getByRole("list", { name: "Workflow rules" }).getByText("Incident note")).toBeVisible();
+
   await page.goto(`${base}/chat`);
-  const message = shown(page.getByRole("log", { name: "Channel messages" })).locator("article").filter({ hasText: `Deployed ${nonce}` });
+  const log = shown(page.getByRole("log", { name: "Channel messages" }));
+  const message = log.locator("article").filter({ hasText: `Deployed ${nonce}` });
   await expect(message.getByText("via Deploy bot")).toBeVisible();
+  await shown(page.getByLabel("Message", { exact: true })).fill(`incident on staging ${nonce}`);
+  await shown(page.getByRole("button", { name: "Send message", exact: true })).click();
+  await expect(log.locator("article").filter({ hasText: `Platform QA said: incident on staging ${nonce}` }).getByText("via Workflow")).toBeVisible({ timeout: 15_000 });
 });
