@@ -3,6 +3,7 @@ import { db } from "../../lib/db";
 import { realtime } from "../../lib/realtime";
 import { extractPlainText, notificationReadSchema } from "../../lib/validation";
 import type { NotificationItem, NotificationType } from "../../lib/ticket-types";
+import { inQuietHours } from "./quiet-hours";
 
 const MAX_LISTED = 100;
 const EXCERPT_LENGTH = 140;
@@ -110,15 +111,19 @@ function announcementOf(item: NotificationItem): Announcement {
   return { title: `${who} ${verb}`, body: item.excerpt ?? "", url: `/w/${message.workspaceId}/chat/${message.channelId}?message=${message.id}` };
 }
 
-// Tells the recipients' open tabs about new alerts, after the change is saved. Paused people get the alert
-// in their list, but no pop-up.
+// Tells the recipients' open tabs about new alerts, after the change is saved. People who paused alerts, or
+// are in their quiet hours, get the alert in their list, but no pop-up.
 export async function announceNotifications(ids: string[]) {
   const live = realtime();
   if (!live?.notifyUser || !ids.length) return;
-  const rows = await db.notification.findMany({ where: { id: { in: ids } }, include: { ...include, recipient: { select: { notificationsPausedUntil: true } } } });
-  const now = Date.now();
+  const rows = await db.notification.findMany({
+    where: { id: { in: ids } },
+    include: { ...include, recipient: { select: { notificationsPausedUntil: true, quietFrom: true, quietTo: true, timezone: true } } },
+  });
+  const now = new Date();
   await Promise.allSettled(rows.map(row => {
-    const paused = (row.recipient.notificationsPausedUntil?.getTime() ?? 0) > now;
+    const { notificationsPausedUntil, quietFrom, quietTo, timezone } = row.recipient;
+    const paused = (notificationsPausedUntil?.getTime() ?? 0) > now.getTime() || inQuietHours(now, quietFrom, quietTo, timezone);
     return live.notifyUser!(row.recipientId, paused ? null : announcementOf(serialize(row)));
   }));
 }
