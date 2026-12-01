@@ -87,6 +87,7 @@ model User {
   timeEntries              TimeEntry[]
   repositories             Repository[]
   savedMessages            SavedMessage[]
+  drafts                   Draft[]
   uploadedEmoji            CustomEmoji[]
   groupMemberships         UserGroupMember[]
   createdGroups            UserGroup[]          @relation("UserGroupCreator")
@@ -288,6 +289,7 @@ model Channel {
   creator       User            @relation(fields: [createdById], references: [id], onDelete: Restrict)
   members            ChannelMember[]
   messages           Message[]
+  drafts             Draft[]
   pins               Pin[]
   scheduledMessages  ScheduledMessage[]
   incomingWebhooks   IncomingWebhook[]
@@ -719,6 +721,20 @@ model SavedMessage {
 
   @@unique([userId, messageId])
   @@index([userId, createdAt])
+}
+
+// Text someone started typing in a conversation but has not sent. One per person per conversation.
+model Draft {
+  userId      String
+  channelId   String
+  workspaceId String
+  body        String   @db.Text
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel     Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@id([userId, channelId])
+  @@index([userId, workspaceId, updatedAt])
 }
 
 enum ScheduledStatus {
