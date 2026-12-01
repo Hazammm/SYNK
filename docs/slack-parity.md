@@ -74,6 +74,20 @@ Sign-up asks "What will you use Synk for?" (optional).
 * **Export data**: a JSON file of members, public channels and their messages, and projects with their tickets. Private channels and direct messages are left out.
 * **Audit log**: who removed members, sent or revoked invitations, changed workspace or channel settings, removed someone from a channel, created a project or changed its access, linked or unlinked a repository, added or removed an app, or downloaded the export. Admins only; the newest 200 are shown.
 
+## Huddles
+
+* A huddle in any channel or direct message is an audio call. In it you can **turn your camera on** or **share your screen** (the browser asks which screen or window). Sharing replaces your camera while it runs, and the camera comes back when you stop.
+* Video shows as tiles above the huddle bar. Calls are peer to peer, so they work best for small groups of about 4.
+
+## Pages in channels
+
+The **Pages** button in a channel's header opens a panel of project pages pinned to that conversation. Anyone in the channel who can open a page can pin it; each person only sees pages whose project they can open.
+
+## Synk AI and chat
+
+* `read_channel` lets Synk AI read up to 100 recent messages in a channel you have joined, so "what did I miss in #design today?" gets a short summary naming who said what. Direct messages are never read.
+* Search results given to Synk AI carry a link to each message, page or ticket, so answers about chat history say where they came from.
+
 ## Code hosts in chat
 
 A workspace admin can choose a channel for each linked repository (**Board**, **Repositories**, **Post updates to**). When the code host's signed webhook reports a pull request opened, merged or declined, Synk posts one line there, labelled with the code host's name. A repeated delivery posts once, edits to an open pull request post nothing, and a sync does not post old pull requests.
@@ -82,7 +96,7 @@ A workspace admin can choose a channel for each linked repository (**Board**, **
 
 | Feature | Reason |
 |---|---|
-| Huddles and calls | Need a media server (WebRTC SFU) and TURN hosting. |
+| Large calls | Huddles connect everyone directly (peer to peer), which suits small groups of about 4. Bigger calls, and people behind strict firewalls, need a media server (SFU) and TURN hosting. |
 | Paid plans | Need a payment provider and pricing decisions. |
 | Dropbox and OneDrive | Need developer app registrations. Google Drive is already connected. |
 | SSO/SCIM, eDiscovery, legal hold | Enterprise features that need an identity provider and compliance work. |
