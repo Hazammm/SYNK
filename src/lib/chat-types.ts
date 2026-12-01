@@ -108,7 +108,7 @@ export type ChannelSummary = {
   canPost?: boolean;
 };
 
-export type WorkspaceSummary = { id: string; name: string; role: "ADMIN" | "MEMBER" };
+export type WorkspaceSummary = { id: string; name: string; role: "ADMIN" | "MEMBER" | "GUEST" };
 
 export type SocketAck<T = unknown> = { ok: true; data?: T } | { ok: false; error: string };
 export type Ack = { ok: true } | { ok: false; error: string };
