@@ -909,3 +909,27 @@ test("search modifiers are read from the query and the rest is searched as text"
   assert.deepEqual(parseSearchQuery("before:yesterday has:emoji http://x").text, "before:yesterday has:emoji http://x");
   assert.deepEqual(parseSearchQuery("plain words"), { text: "plain words", has: [] });
 });
+
+test("guests are workspace members who cannot browse, join or create channels", () => {
+  assert.equal(can("workspace:read", { role: "GUEST" }), true);
+  assert.equal(can("workspace:member", { role: "GUEST" }), false);
+  assert.equal(can("workspace:member", { role: "MEMBER" }), true);
+  assert.equal(can("channel:write", { role: "GUEST", channelMember: true }), true);
+});
+
+test("single sign-on is off until its keys are set, then maps the identity provider's profile", async () => {
+  const { oidcEnabled, oidcProvider } = await import("../src/lib/oidc-provider");
+  const saved = { ...process.env };
+  delete process.env.OIDC_ISSUER;
+  assert.equal(oidcEnabled(), false);
+  Object.assign(process.env, { OIDC_ISSUER: "https://login.example.test/", OIDC_CLIENT_ID: "synk", OIDC_CLIENT_SECRET: "secret", OIDC_NAME: "Acme SSO" });
+  try {
+    assert.equal(oidcEnabled(), true);
+    const provider = oidcProvider();
+    assert.equal(provider.wellKnown, "https://login.example.test/.well-known/openid-configuration");
+    assert.equal(provider.name, "Acme SSO");
+    assert.deepEqual(await provider.profile({ sub: "u1", email: "Asra@Example.test", preferred_username: "asra" }, {}), { id: "u1", name: "asra", email: "asra@example.test", image: null });
+  } finally {
+    for (const key of ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_NAME"]) if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
+  }
+});
