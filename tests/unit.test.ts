@@ -701,6 +701,7 @@ test("sign-in errors explain what went wrong", async () => {
   assert.match(authErrorMessage("OAuthCallback"), /cancelled or could not complete/);
   assert.match(authErrorMessage("OAuthSignin"), /Could not start that sign-in method/);
   assert.match(authErrorMessage("SomethingNew"), /could not finish signing in/);
+  for (const code of ["constructor", "__proto__", "toString"]) assert.match(authErrorMessage(code), /could not finish signing in/);
 });
 test("Bitbucket OAuth profile maps uuid and primary email", async () => {
   const { Bitbucket } = await import("../src/lib/bitbucket-provider");
