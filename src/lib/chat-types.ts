@@ -57,6 +57,8 @@ export type ChatMessage = {
   // Whether the person reading has saved it for later.
   saved?: boolean;
   viaApp?: string;
+  // Set on a forwarded message. channelName is only given when the original is in a public channel.
+  forwardedFrom?: { channelName: string | null; authorName: string | null; createdAt: string } | null;
   unfurls?: ChatUnfurl[];
   poll?: ChatPoll | null;
   clientId?: string;
