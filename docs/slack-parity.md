@@ -28,6 +28,9 @@ This work closes the gaps found in the Synk vs Slack comparison and the review n
 * New alerts arrive live. With **Desktop notifications** on (Settings, Notifications), the browser shows a notification while Synk is in the background.
 * **Pause notifications** (30 minutes to tomorrow morning) and **Focus mode** (pause plus a "Focusing" status) stop pop-ups. Alerts are still kept in the list.
 * Each kind of alert can be turned off, including thread replies and reactions.
+* **Keyword alerts** (Settings, Notifications): up to 10 words or phrases. A message containing one as a whole word, in a channel you are in, alerts you. Muted channels are skipped, and a message that already alerted you (a mention, `@channel`) does not alert twice. They follow the Mentions switch.
+* **Quiet hours**: a daily window in the time zone on your profile, which may cross midnight. Alerts are kept in your list but nothing pops up.
+* **Email me what I missed**: mentions and direct messages still unread 10 minutes later (`MISSED_EMAIL_MINUTES`) are emailed, several in one email, each only once. Nothing is sent while you are paused or in quiet hours, for channels you have left, or for alerts older than two days. On by default; it does nothing until email delivery is configured.
 
 ## People and profiles
 
@@ -69,6 +72,11 @@ Sign-up asks "What will you use Synk for?" (optional).
 * **Who can invite**: lets every member invite people, not only admins.
 * **Usage**: members, active members, messages in the last 7 and 30 days, tickets created and completed, and messages per day for two weeks.
 * **Export data**: a JSON file of members, public channels and their messages, and projects with their tickets. Private channels and direct messages are left out.
+* **Audit log**: who removed members, sent or revoked invitations, changed workspace or channel settings, removed someone from a channel, created a project or changed its access, linked or unlinked a repository, added or removed an app, or downloaded the export. Admins only; the newest 200 are shown.
+
+## Code hosts in chat
+
+A workspace admin can choose a channel for each linked repository (**Board**, **Repositories**, **Post updates to**). When the code host's signed webhook reports a pull request opened, merged or declined, Synk posts one line there, labelled with the code host's name. A repeated delivery posts once, edits to an open pull request post nothing, and a sync does not post old pull requests.
 
 ## Not included, and why
 
