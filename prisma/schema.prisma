@@ -324,6 +324,8 @@ model Message {
   clientId      String
   // Set when an incoming webhook posted this message; shown as the app name.
   viaApp        String             @default("")
+  // The message this one was forwarded from; cleared if the original is removed.
+  forwardedFromId String?
   editedAt      DateTime?
   deletedAt     DateTime?
   createdAt     DateTime           @default(now())
@@ -332,6 +334,8 @@ model Message {
   author        User               @relation("MessageAuthor", fields: [authorId], references: [id], onDelete: Restrict)
   threadRoot    Message?           @relation("ThreadReplies", fields: [threadRootId], references: [id], onDelete: Cascade)
   replies       Message[]          @relation("ThreadReplies")
+  forwardedFrom Message?           @relation("Forwards", fields: [forwardedFromId], references: [id], onDelete: SetNull)
+  forwards      Message[]          @relation("Forwards")
   reactions     Reaction[]
   mentions      Mention[]
   attachments   Attachment[]
