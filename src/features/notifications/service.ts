@@ -4,6 +4,7 @@ import { realtime } from "../../lib/realtime";
 import { extractPlainText, notificationReadSchema } from "../../lib/validation";
 import type { NotificationItem, NotificationType } from "../../lib/ticket-types";
 import { inQuietHours } from "./quiet-hours";
+import { assertMailerConfigured, sendMissedAlertsEmail } from "../../lib/mailer";
 
 const MAX_LISTED = 100;
 const EXCERPT_LENGTH = 140;
@@ -126,4 +127,48 @@ export async function announceNotifications(ids: string[]) {
     const paused = (notificationsPausedUntil?.getTime() ?? 0) > now.getTime() || inQuietHours(now, quietFrom, quietTo, timezone);
     return live.notifyUser!(row.recipientId, paused ? null : announcementOf(serialize(row)));
   }));
+}
+
+// "You missed" emails: chat mentions and direct messages still unread MISSED_EMAIL_MINUTES (default 10) after
+// they arrived. One email per person per run lists them all, and each alert is emailed at most once. Alerts
+// older than two days, in channels the person has since left, or arriving while they are paused or in quiet
+// hours wait (or lapse) instead. Runs from the scheduler; does nothing until email delivery is configured.
+const missedDelay = () => (Number(process.env.MISSED_EMAIL_MINUTES) || 10) * 60_000;
+const TWO_DAYS = 2 * 24 * 60 * 60_000;
+
+export async function emailMissedAlerts(now = new Date(), send = sendMissedAlertsEmail) {
+  try { assertMailerConfigured(); } catch { return { emailed: 0 }; }
+  const due = await db.notification.findMany({
+    where: {
+      type: "CHAT_MENTION", readAt: null, emailedAt: null,
+      createdAt: { lt: new Date(now.getTime() - missedDelay()), gt: new Date(now.getTime() - TWO_DAYS) },
+      recipient: { emailMissed: true, email: { not: null } },
+      message: { deletedAt: null },
+    },
+    include: { ...include, recipient: { select: { id: true, name: true, email: true, notificationsPausedUntil: true, quietFrom: true, quietTo: true, timezone: true } } },
+    orderBy: { createdAt: "asc" }, take: 200,
+  });
+  let emailed = 0;
+  for (const recipientId of new Set(due.map(row => row.recipientId))) {
+    const rows = due.filter(row => row.recipientId === recipientId);
+    const person = rows[0].recipient;
+    if ((person.notificationsPausedUntil?.getTime() ?? 0) > now.getTime() || inQuietHours(now, person.quietFrom, person.quietTo, person.timezone)) continue;
+    const joined = new Set((await db.channelMember.findMany({
+      where: { userId: recipientId, channelId: { in: rows.map(row => row.message!.channelId) } }, select: { channelId: true },
+    })).map(row => row.channelId));
+    const visible = rows.filter(row => joined.has(row.message!.channelId));
+    // Claim the alerts first, so two overlapping runs never email the same one.
+    const claimed = await db.notification.updateMany({ where: { id: { in: visible.map(row => row.id) }, emailedAt: null }, data: { emailedAt: now } });
+    if (!claimed.count) continue;
+    try {
+      await send({ email: person.email!, name: person.name ?? "there", alerts: visible.slice(0, 10).map(row => {
+        const item = announcementOf(serialize(row));
+        return { title: item.title, excerpt: item.body, url: item.url };
+      }) });
+      emailed += 1;
+    } catch (error) {
+      console.error(`Missed-alert email failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return { emailed };
 }
