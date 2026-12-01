@@ -26,12 +26,12 @@ test("profile menu and settings: details, rename, notifications, theme and sessi
   await card.getByRole("button", { name: "Pause notifications" }).click();
   await card.getByRole("menuitem", { name: "Notification settings" }).click();
   await expect(page).toHaveURL(/\/settings\?section=notifications/);
-  const mentions = page.getByRole("switch", { name: /Mentions/ });
+  const mentions = page.getByRole("switch", { name: /^Mentions and direct messages/ });
   await expect(mentions).toBeChecked();
   await mentions.uncheck();
   await expect(page.getByText("Mentions and direct messages turned off.")).toBeVisible();
   await page.reload();
-  await expect(page.getByRole("switch", { name: /Mentions/ })).not.toBeChecked(); // saved on the server
+  await expect(page.getByRole("switch", { name: /^Mentions and direct messages/ })).not.toBeChecked(); // saved on the server
 
   // Renaming updates the profile button without signing in again.
   await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Profile" }).click();
