@@ -23,7 +23,7 @@ import {
   Trash2,
   Users,
   X,
-  Bell, BellOff, Bookmark, Headphones, MessagesSquare, Settings2, Archive, Forward, FilePen, Star,
+  Bell, BellOff, Bookmark, Headphones, MessagesSquare, Settings2, Archive, Forward, FilePen, Star, BookOpen,
 } from "lucide-react";
 import { Avatar, Button, Input } from "@/components/Primitives";
 import { INLINE_ATTACHMENT_TYPES, type ChannelSummary, type ChatAttachment, type ChatMessage, type ChatReaction, type WorkspaceSummary } from "@/lib/chat-types";
@@ -37,7 +37,7 @@ import Modal from "@/components/Modal";
 import type { DirectoryPerson } from "@/lib/people-types";
 import { isPaused, type PersonStatus } from "@/lib/account-types";
 import { CHANNEL_UPDATED, STATUS_CHANGED } from "@/lib/events";
-import { ChannelSettingsModal, DraftsList, MessageExtraActions, SavedList, ThreadsInbox } from "./ChatExtras";
+import { ChannelDocsList, ChannelSettingsModal, DraftsList, MessageExtraActions, SavedList, ThreadsInbox } from "./ChatExtras";
 import { TiptapRenderer } from "./TiptapRenderer";
 import { HuddleDock, HuddleHeaderButton, huddleActive, useHuddleSession, type HuddleSession } from "./HuddleBar";
 import PollCard from "./PollCard";
@@ -1017,7 +1017,7 @@ function ChannelView({
     }
   }
   const [thread, setThread] = useState<ChatMessage | null>(null);
-  const [rightPanel, setRightPanel] = useState<"pins" | "files" | "search" | null>(null);
+  const [rightPanel, setRightPanel] = useState<"pins" | "files" | "docs" | "search" | null>(null);
   const [editingTopic, setEditingTopic] = useState(false);
   const [topicDraft, setTopicDraft] = useState(channel.topic ?? "");
   const [savingTopic, setSavingTopic] = useState(false);
@@ -1153,6 +1153,15 @@ function ChannelView({
             </button>
 
             <button
+              className={`${styles.iconBtn} ${rightPanel === "docs" ? styles.active : ""}`}
+              aria-label="Pinned pages"
+              title="Pages pinned to this conversation"
+              onClick={() => setRightPanel(current => (current === "docs" ? null : "docs"))}
+            >
+              <BookOpen size={16} />
+            </button>
+
+            <button
               className={`${styles.iconBtn} ${rightPanel === "search" ? styles.active : ""}`}
               aria-label="Search messages"
               title="Search"
@@ -1237,6 +1246,7 @@ function ChannelView({
             <h3>
               {rightPanel === "pins" && "Pinned Messages"}
               {rightPanel === "files" && "Shared Files"}
+              {rightPanel === "docs" && "Pinned Pages"}
               {rightPanel === "search" && "Search Workspace"}
             </h3>
             <button className={styles.iconBtn} onClick={() => setRightPanel(null)}>
@@ -1258,6 +1268,12 @@ function ChannelView({
               Files
             </button>
             <button
+              className={`${styles.drawerTab} ${rightPanel === "docs" ? styles.activeTab : ""}`}
+              onClick={() => setRightPanel("docs")}
+            >
+              Pages
+            </button>
+            <button
               className={`${styles.drawerTab} ${rightPanel === "search" ? styles.activeTab : ""}`}
               onClick={() => setRightPanel("search")}
             >
@@ -1268,6 +1284,7 @@ function ChannelView({
           <div className={styles.drawerBody}>
             {rightPanel === "pins" && <PinnedMessagesList channelId={channel.id} />}
             {rightPanel === "files" && <ChannelFilesList channelId={channel.id} />}
+            {rightPanel === "docs" && <ChannelDocsList channelId={channel.id} workspaceId={channel.workspaceId} />}
             {rightPanel === "search" && (
               <SearchDrawer
                 workspaceId={channel.workspaceId}

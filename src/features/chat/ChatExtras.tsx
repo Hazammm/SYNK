@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Archive, Bookmark, BookmarkCheck, Clock3, FilePen, Forward, Hash, Link2, Lock, MailOpen, Megaphone, MessagesSquare, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Archive, Bookmark, BookmarkCheck, Clock3, FilePen, FileText, Forward, Hash, Link2, Lock, MailOpen, Megaphone, MessagesSquare, X } from "lucide-react";
 import { Avatar, Button, Input, SkeletonList } from "@/components/Primitives";
 import Modal from "@/components/Modal";
 import { initialsOf } from "@/components/ProfileMenu";
@@ -231,4 +231,51 @@ export function DraftsList({ workspaceId, onOpen }: { workspaceId: string; onOpe
       <Button variant="quiet" aria-label={`Discard the draft in ${item.place}`} onClick={() => void discard(item)}>Discard</Button>
     </li>)}</ul>
   </section>;
+}
+
+type ChannelDoc = { docId: string; title: string; projectId: string; project: string; url: string };
+type DocHit = { id: string; title: string; projectName: string };
+
+// Project pages pinned to this conversation. Each person only sees pages whose project they can open.
+export function ChannelDocsList({ channelId, workspaceId }: { channelId: string; workspaceId: string }) {
+  const [docs, setDocs] = useState<ChannelDoc[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<DocHit[]>([]);
+  const [error, setError] = useState("");
+  const load = useCallback(() => {
+    request<{ docs: ChannelDoc[] }>(`/api/channels/${channelId}/docs`).then(result => setDocs(result.docs)).catch(cause => setError(messageOf(cause)));
+  }, [channelId]);
+  useEffect(() => { load(); }, [load]);
+  const find = async (event: React.FormEvent) => {
+    event.preventDefault(); setError("");
+    if (query.trim().length < 2) return;
+    try { setHits((await request<{ results: DocHit[] }>(`/api/workspaces/${workspaceId}/docs/search?query=${encodeURIComponent(query.trim())}`)).results); }
+    catch (cause) { setError(messageOf(cause)); }
+  };
+  const pin = async (docId: string) => {
+    setError("");
+    try { await request(`/api/channels/${channelId}/docs`, { method: "POST", body: JSON.stringify({ docId }) }); setHits([]); setQuery(""); load(); }
+    catch (cause) { setError(messageOf(cause)); }
+  };
+  const unpin = async (docId: string) => {
+    setError("");
+    try { await request(`/api/channels/${channelId}/docs/${docId}`, { method: "DELETE" }); setDocs(current => current?.filter(doc => doc.docId !== docId) ?? null); }
+    catch (cause) { setError(messageOf(cause)); }
+  };
+  return <div className={styles.listView}>
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {!docs && !error && <SkeletonList label="Loading pinned pages…" rows={2} height={40} />}
+    {docs && !docs.length && <p className={styles.role}>No pages pinned yet. Find one below to keep it a click away.</p>}
+    <ul>{docs?.map(doc => <li key={doc.docId} className={styles.listItem}>
+      <a className={styles.listRow} href={doc.url}><FileText size={15} aria-hidden="true" /><span><strong>{doc.title}</strong> <small>{doc.project}</small></span></a>
+      <Button variant="quiet" aria-label={`Unpin ${doc.title}`} onClick={() => void unpin(doc.docId)}>Unpin</Button>
+    </li>)}</ul>
+    <form className={styles.pollForm} onSubmit={find}>
+      <Input aria-label="Find a page to pin" placeholder="Find a page to pin" value={query} onChange={event => setQuery(event.target.value)} />
+    </form>
+    <ul>{hits.map(hit => <li key={hit.id} className={styles.listItem}>
+      <span className={styles.listRow}><span><strong>{hit.title}</strong> <small>{hit.projectName}</small></span></span>
+      <Button variant="secondary" onClick={() => void pin(hit.id)}>Pin</Button>
+    </li>)}</ul>
+  </div>;
 }
