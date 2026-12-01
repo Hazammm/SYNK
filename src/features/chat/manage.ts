@@ -7,6 +7,7 @@ import { realtime } from "../../lib/realtime";
 import { extractPlainText, idSchema } from "../../lib/validation";
 import type { DraftItem, SavedItem, ThreadSummary } from "../../lib/chat-types";
 import { getChannel } from "./service";
+import { audit } from "../audit/service";
 
 const channelName = z.string().trim().toLowerCase().min(1).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens.");
 export const channelSettingsSchema = z.object({
@@ -48,6 +49,13 @@ export async function updateChannelSettings(userId: string, channelId: string, i
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") throw new AppError(409, "A channel with that name already exists.");
     throw error;
   }
+  const changes = [
+    update.name !== undefined && `renamed to #${update.name}`,
+    update.archived !== undefined && (update.archived ? "archived" : "unarchived"),
+    update.private && "made private",
+    update.postingPolicy !== undefined && (update.postingPolicy === "ADMINS" ? "made announcement-only" : "opened to everyone"),
+  ].filter(Boolean);
+  await audit({ workspaceId: channel.workspaceId, actorId: userId, action: "channel.settings", target: `#${channel.name}: ${changes.join(", ")}` });
   const summary = await getChannel(userId, channelId);
   await realtime()?.publishChannelUpdated?.(channel.workspaceId, summary).catch(() => undefined);
   return summary;
@@ -59,8 +67,10 @@ export async function removeChannelMember(actorId: string, channelId: string, us
   const channel = await requireManager(actorId, channelId);
   if (channel.isDefault) throw new AppError(400, "People can't be removed from the default channel.");
   if (actorId === userId) throw new AppError(400, "Use Leave channel to leave it yourself.");
+  const person = await db.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
   const { count } = await db.channelMember.deleteMany({ where: { channelId, userId } });
   if (!count) throw new AppError(404, "That person is not in this channel.");
+  await audit({ workspaceId: channel.workspaceId, actorId, action: "channel.member_removed", target: `#${channel.name}: ${person?.name ?? person?.email ?? "a member"}` });
   realtime()?.revokeUser(userId);
   return { removed: true };
 }
