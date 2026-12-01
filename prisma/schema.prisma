@@ -36,6 +36,8 @@ model User {
   notifyMentions           Boolean              @default(true)
   notifyReplies            Boolean              @default(true)
   notifyReactions          Boolean              @default(true)
+  // Words that alert this person when someone posts them in a channel they are in.
+  alertKeywords            String[]             @default([])
   // Profile shown to teammates.
   title                    String               @default("")
   phone                    String               @default("")
@@ -127,6 +129,7 @@ enum NotificationType {
   CHAT_MENTION
   CHAT_REPLY
   CHAT_REACTION
+  CHAT_KEYWORD
 }
 
 enum InvitePolicy {
