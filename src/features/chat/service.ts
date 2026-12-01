@@ -56,8 +56,9 @@ export async function listChannels(userId: string, workspaceId: string): Promise
     // Archived channels stay listed for their members, read-only, so they can be found and unarchived.
     where: {
       workspaceId,
+      // Guests see only the channels they belong to.
       OR: [
-        { type: "PUBLIC", archivedAt: null },
+        ...(member.role === "GUEST" ? [] : [{ type: "PUBLIC" as const, archivedAt: null }]),
         { members: { some: { userId } } },
       ],
     },
@@ -144,7 +145,7 @@ export async function createChannel(userId: string, workspaceId: string, input: 
   const type = data.type ?? (data.isPrivate ? "PRIVATE" : "PUBLIC");
 
   return db.$transaction(async tx => {
-    await requireWorkspace(userId, workspaceId, "workspace:read", tx);
+    await requireWorkspace(userId, workspaceId, "workspace:member", tx);
 
     const channel = await tx.channel.create({
       data: {
@@ -282,7 +283,7 @@ export async function joinChannel(userId: string, channelId: string) {
   return db.$transaction(async tx => {
     const channel = await tx.channel.findUnique({ where: { id: channelId } });
     if (!channel) throw new AppError(403, "Channel unavailable.");
-    await requireWorkspace(userId, channel.workspaceId, "workspace:read", tx);
+    await requireWorkspace(userId, channel.workspaceId, channel.isPrivate ? "workspace:read" : "workspace:member", tx);
     if (channel.isPrivate) await requireChannel(userId, channelId, tx);
 
     await tx.channelMember.upsert({
