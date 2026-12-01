@@ -77,6 +77,11 @@ class SearchWorkspaceArgs(BaseModel):
     query: str = Field(description="Words to search for in tickets, pages and chat messages.")
 
 
+class ReadChannelArgs(BaseModel):
+    channel: str = Field(description='Channel name as the user wrote it, for example "general" or "#design".')
+    hours: int | None = Field(None, ge=1, le=168, description="How far back to read, in hours. Defaults to 24; use 168 for the last week.")
+
+
 TOOL_SPECS: list[ToolSpec] = [
     ToolSpec(
         name="create_ticket",
@@ -106,6 +111,14 @@ TOOL_SPECS: list[ToolSpec] = [
         name="search_workspace",
         description="Search tickets, pages and chat messages the user can see. Use for questions like 'find everything about authentication' or 'where did we discuss the login bug'.",
         args=SearchWorkspaceArgs,
+    ),
+    ToolSpec(
+        name="read_channel",
+        description=(
+            "Read recent messages, oldest first, in a channel the user has joined (up to 100). "
+            "Use it to summarise a channel or answer 'what did I miss in #design today'."
+        ),
+        args=ReadChannelArgs,
     ),
 ]
 
