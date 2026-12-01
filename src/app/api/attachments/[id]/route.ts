@@ -1,12 +1,14 @@
 import { requireUser } from "@/lib/session";
 import { errorResponse } from "@/lib/errors";
-import { attachmentHeaders, readAttachment } from "@/lib/attachments";
+import { attachmentHeaders, isPdf, readAttachment } from "@/lib/attachments";
 
-export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+// ?preview=1 opens a real PDF in the browser's viewer; everything else keeps the safe download headers.
+export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser();
     const { attachment, data } = await readAttachment(user.id, (await context.params).id);
-    return new Response(new Uint8Array(data), { headers: attachmentHeaders(attachment) });
+    const preview = new URL(request.url).searchParams.get("preview") === "1" && isPdf(attachment, data);
+    return new Response(new Uint8Array(data), { headers: attachmentHeaders(attachment, preview) });
   } catch (error) {
     return errorResponse(error);
   }
