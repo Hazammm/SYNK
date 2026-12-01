@@ -9,8 +9,8 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 for (const name of ["MAILTRAP_HOST", "MAILTRAP_PORT", "MAILTRAP_USER", "MAILTRAP_PASS", "MAILTRAP_API_TOKEN", "MAIL_FROM"]) process.env[name] = "";
 const { db } = await import("../src/lib/db");
 const { createWorkspace, addMember, removeMember } = await import("../src/features/workspaces/service");
-const { exportWorkspace, updateWorkspaceSettings } = await import("../src/features/workspaces/admin");
-const { createChannel, joinChannel } = await import("../src/features/chat/service");
+const { applyRetention, exportWorkspace, getWorkspaceSettings, searchAllMessages, updateWorkspaceSettings } = await import("../src/features/workspaces/admin");
+const { createChannel, createDirectMessage, joinChannel, listChannels, sendMessage } = await import("../src/features/chat/service");
 const { removeChannelMember, updateChannelSettings } = await import("../src/features/chat/manage");
 const { createProject, setProjectAccess } = await import("../src/features/projects/service");
 const { createWebhook, deleteWebhook } = await import("../src/features/apps/service");
@@ -74,4 +74,45 @@ test("refused changes are not recorded, and only admins can read the log", async
   await assert.rejects(createProject(asra, workspaceId, { name: "Nope", key: "NOP" }), status(403));
   assert.equal((await listAudit(admin, workspaceId)).length, before);
   await assert.rejects(listAudit(asra, workspaceId), status(403));
+});
+
+test("retention deletes old messages, unless the workspace is on legal hold", async () => {
+  const general = (await listChannels(admin, workspaceId)).find(channel => channel.isDefault)!.id;
+  const post = (body: string) => sendMessage(admin, general, { body, clientMessageId: randomUUID() });
+  const old = await post("From last year");
+  const recent = await post("From today");
+  await db.message.update({ where: { id: old.id }, data: { createdAt: new Date(Date.now() - 40 * 24 * 3_600_000) } });
+  const exists = async (id: string) => Boolean(await db.message.findUnique({ where: { id }, select: { id: true } }));
+
+  await applyRetention();
+  assert.equal(await exists(old.id), true); // no retention set: kept forever
+
+  await updateWorkspaceSettings(admin, workspaceId, { messageRetentionDays: 30, legalHold: true });
+  const settings = await getWorkspaceSettings(admin, workspaceId) as { messageRetentionDays: number | null; legalHold: boolean }; // admins see both
+  assert.deepEqual([settings.messageRetentionDays, settings.legalHold], [30, true]);
+  assert.equal((await latest()).target, "Changed message retention to 30 days, legal hold on");
+  await applyRetention();
+  assert.equal(await exists(old.id), true); // legal hold keeps everything
+
+  await updateWorkspaceSettings(admin, workspaceId, { legalHold: false });
+  await applyRetention();
+  assert.deepEqual([await exists(old.id), await exists(recent.id)], [false, true]);
+
+  await assert.rejects(updateWorkspaceSettings(admin, workspaceId, { messageRetentionDays: 0 }), (error: unknown) => (error as Error).name === "ZodError");
+  await assert.rejects(updateWorkspaceSettings(asra, workspaceId, { legalHold: true }), status(403));
+  await updateWorkspaceSettings(admin, workspaceId, { messageRetentionDays: null });
+});
+
+test("admins can search every message, and each search is audited", async () => {
+  const dm = await createDirectMessage(admin, workspaceId, { userIds: [asra] });
+  await sendMessage(asra, dm.id, { body: "the vendor contract is attached", clientMessageId: randomUUID() });
+  const secret = await createChannel(asra, workspaceId, { name: `legal-${randomUUID().slice(0, 6)}`, type: "PRIVATE" });
+  await sendMessage(asra, secret.id, { body: "vendor contract signed", clientMessageId: randomUUID() });
+
+  const found = await searchAllMessages(admin, workspaceId, { query: "vendor contract" });
+  assert.deepEqual(found.map(item => item.place).sort(), [`#${secret.name}`, "Direct message"]); // includes places the admin is not in
+  assert.equal(found[0].author, "Asra Khan");
+  assert.deepEqual([(await latest()).action, (await latest()).target], ["messages.searched", 'Searched all messages for "vendor contract"']);
+  await assert.rejects(searchAllMessages(asra, workspaceId, { query: "vendor" }), status(403));
+  await assert.rejects(searchAllMessages(admin, workspaceId, { query: "v" }), (error: unknown) => (error as Error).name === "ZodError");
 });

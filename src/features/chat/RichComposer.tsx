@@ -25,6 +25,8 @@ import {
   X,
   Clock3,
   BarChart3,
+  Mic,
+  Video,
 } from "lucide-react";
 import { Button, Input } from "@/components/Primitives";
 import type { ChatMessage } from "@/lib/chat-types";
@@ -76,6 +78,9 @@ export function RichComposer({
   const [showMentionMenu, setShowMentionMenu] = useState(false);
   const [mentionQuery, setMentionQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  // A clip being recorded: audio, or video with audio. Stops by itself after two minutes.
+  const [recording, setRecording] = useState<{ kind: "audio" | "video"; seconds: number } | null>(null);
+  const recorder = useRef<{ media: MediaRecorder; stream: MediaStream; chunks: Blob[]; cancelled: boolean; timer: number } | null>(null);
   // True while files are dragged over the composer, to show where they will land.
   const [dragging, setDragging] = useState(false);
   // Confirms a slash command that changed something, such as "You are now away."
@@ -337,6 +342,48 @@ export function RichComposer({
     setUploading(false);
   }
 
+  async function startClip(kind: "audio" | "video") {
+    setError("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: kind === "video" ? { width: 640, height: 360 } : false });
+      const type = kind === "video" ? "video/webm" : "audio/webm";
+      const media = new MediaRecorder(stream, MediaRecorder.isTypeSupported(type) ? { mimeType: type } : undefined);
+      const state = { media, stream, chunks: [] as Blob[], cancelled: false, timer: 0 };
+      media.ondataavailable = event => { if (event.data.size) state.chunks.push(event.data); };
+      media.onstop = () => {
+        window.clearInterval(state.timer);
+        stream.getTracks().forEach(track => track.stop());
+        recorder.current = null;
+        setRecording(null);
+        if (state.cancelled || !state.chunks.length) return;
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+        const files = new DataTransfer();
+        files.items.add(new File(state.chunks, `${kind}-clip-${stamp}.webm`, { type }));
+        void handleFileUpload(files.files);
+      };
+      state.timer = window.setInterval(() => setRecording(current => {
+        if (!current) return current;
+        if (current.seconds + 1 >= 120) media.stop(); // two minutes at most
+        return { ...current, seconds: current.seconds + 1 };
+      }), 1000);
+      recorder.current = state;
+      media.start(1000);
+      setRecording({ kind, seconds: 0 });
+    } catch {
+      setError(kind === "video" ? "Camera and microphone permission are needed to record a video clip." : "Microphone permission is needed to record a clip.");
+    }
+  }
+
+  function stopClip(cancel: boolean) {
+    const state = recorder.current;
+    if (!state) return;
+    state.cancelled = cancel;
+    state.media.stop();
+  }
+
+  // Stop any recording when the composer goes away.
+  useEffect(() => () => { const state = recorder.current; if (state) { state.cancelled = true; state.media.stop(); } }, []);
+
   // The editor's paste handler is created once, so it reaches the latest upload function through a ref.
   useEffect(() => { uploadRef.current = handleFileUpload; });
 
@@ -526,6 +573,14 @@ export function RichComposer({
   return (
     <div className={styles.composer}>
       {notice && !error && <p role="status" className={styles.actionNote}>{notice}</p>}
+      {recording && (
+        <div className={styles.clipBar} role="status">
+          <span className={styles.clipDot} aria-hidden="true" />
+          Recording {recording.kind} clip {Math.floor(recording.seconds / 60)}:{String(recording.seconds % 60).padStart(2, "0")} of 2:00
+          <Button variant="primary" onClick={() => stopClip(false)}>Stop and attach</Button>
+          <Button variant="quiet" onClick={() => stopClip(true)}>Cancel</Button>
+        </div>
+      )}
       {error && (
         <p role="alert" className={styles.error}>
           <span>{error}</span>
@@ -774,6 +829,14 @@ export function RichComposer({
                   >
                     <Monitor size={15} />
                     Browse from the computer
+                  </button>
+                  <button type="button" role="menuitem" disabled={Boolean(recording)} onClick={() => { setShowAttachMenu(false); void startClip("audio"); }}>
+                    <Mic size={15} />
+                    Record an audio clip
+                  </button>
+                  <button type="button" role="menuitem" disabled={Boolean(recording)} onClick={() => { setShowAttachMenu(false); void startClip("video"); }}>
+                    <Video size={15} />
+                    Record a video clip
                   </button>
                 </div>
               )}

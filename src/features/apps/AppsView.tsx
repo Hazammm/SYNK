@@ -5,12 +5,13 @@ import { Copy, Plus, Trash2, Webhook } from "lucide-react";
 import { Button, Input } from "@/components/Primitives";
 import { messageOf, request } from "@/lib/client-http";
 import type { ChannelSummary } from "@/lib/chat-types";
+import type { DirectoryApp } from "./directory";
 import styles from "./Apps.module.css";
 
 type AppItem = { id: string; kind: "webhook" | "codehost"; name: string; detail: string; channelId: string | null; lastUsedAt: string | null };
 type Created = { id: string; name: string; channelId: string; url: string; token: string };
 
-export default function AppsView({ workspaceId }: { workspaceId: string }) {
+export default function AppsView({ workspaceId, directory = [] }: { workspaceId: string; directory?: DirectoryApp[] }) {
   const [apps, setApps] = useState<AppItem[] | null>(null);
   const [channels, setChannels] = useState<ChannelSummary[]>([]);
   const [name, setName] = useState("Incoming webhook");
@@ -51,7 +52,14 @@ export default function AppsView({ workspaceId }: { workspaceId: string }) {
   };
 
   return <div className={styles.page}>
-    <header><h1>Incoming webhooks</h1><p>Post a message into a channel from CI or another tool. GitHub and Bitbucket links stay on the project.</p></header>
+    <header><h1>Apps</h1><p>What Synk connects to, and where to set each one up.</p></header>
+    <ul className={styles.directory} aria-label="App directory">{directory.map(app => <li key={app.id} className={styles.card}>
+      <strong>{app.name}</strong>
+      <span className={app.ready ? styles.ready : styles.notReady}>{app.ready ? "Ready" : "Not set up"}</span>
+      <p>{app.description}</p>
+      <small>{app.ready ? app.where : "An admin of this Synk server needs to add its settings first."}</small>
+    </li>)}</ul>
+    <header><h2>Incoming webhooks</h2><p>Post a message into a channel from CI or another tool. GitHub and Bitbucket links stay on the project.</p></header>
     {error && <p role="alert" className={styles.error}>{error}</p>}
     <section className={styles.card}>
       <h2>Webhooks</h2>
