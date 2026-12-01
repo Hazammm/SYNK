@@ -73,7 +73,7 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
         {account && <>
           {section === "profile" && <ProfileDetails account={account} onSaved={reload} />}
           {section === "status" && <StatusSettings account={account} onSaved={reload} />}
-          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><DesktopNotifications /></>}
+          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><QuietHours account={account} onSaved={reload} /><DesktopNotifications /></>}
           {section === "appearance" && <Appearance />}
           {section === "security" && <><Security account={account} onChanged={reload} /><TwoFactor account={account} onChanged={reload} /></>}
           {section === "workspaces" && <Workspaces account={account} onChanged={reload} />}
@@ -134,6 +134,27 @@ function KeywordAlerts({ account, onSaved }: { account: Account; onSaved: () => 
     <form className={styles.form} onSubmit={save}>
       <label>Words<Input value={text} maxLength={400} placeholder="deploy, outage, SYN-12" onChange={event => setText(event.target.value)} /></label>
       <Button variant="primary" disabled={busy}>Save keywords</Button>
+    </form>
+    {feedback}
+  </Section>;
+}
+
+// A daily window when alerts are kept but do not pop up, in the time zone set on your profile.
+function QuietHours({ account, onSaved }: { account: Account; onSaved: () => void }) {
+  const [from, setFrom] = useState(account.quietHours?.from ?? "22:00");
+  const [to, setTo] = useState(account.quietHours?.to ?? "08:00");
+  const { busy, run, feedback } = useSaving();
+  const save = (quietHours: { from: string; to: string } | null) => void run(async () => {
+    await request("/api/me", { method: "PATCH", body: JSON.stringify({ quietHours }) });
+    onSaved();
+    return quietHours ? `Quiet hours set from ${quietHours.from} to ${quietHours.to}.` : "Quiet hours turned off.";
+  });
+  return <Section title="Quiet hours" description={`Every day between these times, alerts are kept in your list but nothing pops up. Times are in ${account.profile.timezone || "this server's time zone"}.`}>
+    <form className={styles.form} onSubmit={event => { event.preventDefault(); save({ from, to }); }}>
+      <label>From<Input type="time" required value={from} onChange={event => setFrom(event.target.value)} /></label>
+      <label>To<Input type="time" required value={to} onChange={event => setTo(event.target.value)} /></label>
+      <Button variant="primary" disabled={busy}>Save quiet hours</Button>
+      {account.quietHours && <Button type="button" variant="quiet" disabled={busy} onClick={() => save(null)}>Turn off</Button>}
     </form>
     {feedback}
   </Section>;
