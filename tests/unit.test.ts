@@ -738,6 +738,25 @@ test("keyword alerts match whole words, ignoring case", async () => {
   assert.equal(matchKeyword("Ship SYN-12 today", ["syn-12"]), "syn-12");
   assert.equal(matchKeyword("nothing here", []), null);
 });
+test("quiet hours follow the person's time zone and can cross midnight", async () => {
+  const { formatClock, inQuietHours, parseClock } = await import("../src/features/notifications/quiet-hours");
+  assert.equal(parseClock("22:30"), 1350);
+  assert.equal(parseClock("24:00"), null);
+  assert.equal(parseClock("7:00"), null);
+  assert.equal(formatClock(480), "08:00");
+  const at = (iso: string) => new Date(iso);
+  // 22:00 to 08:00 in Karachi (UTC+5).
+  assert.equal(inQuietHours(at("2026-12-01T18:00:00Z"), 1320, 480, "Asia/Karachi"), true); // 23:00 there
+  assert.equal(inQuietHours(at("2026-12-01T02:59:00Z"), 1320, 480, "Asia/Karachi"), true); // 07:59 there, still quiet
+  assert.equal(inQuietHours(at("2026-12-01T02:00:00Z"), 1320, 480, "Asia/Karachi"), true); // 07:00 there
+  assert.equal(inQuietHours(at("2026-12-01T03:00:00Z"), 1320, 480, "Asia/Karachi"), false); // 08:00 there, over
+  assert.equal(inQuietHours(at("2026-12-01T08:00:00Z"), 1320, 480, "Asia/Karachi"), false); // 13:00 there
+  // 12:00 to 13:00 in London, same day.
+  assert.equal(inQuietHours(at("2026-12-01T12:30:00Z"), 720, 780, "Europe/London"), true);
+  assert.equal(inQuietHours(at("2026-12-01T13:00:00Z"), 720, 780, "Europe/London"), false);
+  assert.equal(inQuietHours(at("2026-12-01T12:30:00Z"), null, null, "Europe/London"), false);
+  assert.equal(inQuietHours(at("2026-12-01T12:30:00Z"), 720, 780, "Not/AZone"), inQuietHours(at("2026-12-01T12:30:00Z"), 720, 780, ""));
+});
 test("Bitbucket OAuth profile maps uuid and primary email", async () => {
   const { Bitbucket } = await import("../src/lib/bitbucket-provider");
   const provider = Bitbucket({ clientId: "id", clientSecret: "secret" });
