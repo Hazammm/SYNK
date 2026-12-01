@@ -297,6 +297,8 @@ export const profileUpdateSchema = z.object({
     assigned: z.boolean().optional(), comments: z.boolean().optional(), mentions: z.boolean().optional(), replies: z.boolean().optional(), reactions: z.boolean().optional(),
   }).strict().optional(),
 }).strict().refine(update => Object.entries(update).some(([key, value]) => value !== undefined && (key !== "notifications" || Object.keys(value as object).length > 0)), "Nothing to update.");
+// Forwarding a message: where it goes, and a client ID so a retried request does not post it twice.
+export const forwardSchema = z.object({ channelId: idSchema, clientId: z.string().min(1).max(100) }).strict();
 export const statusSchema = z.object({
   text: z.string().trim().max(100, "Statuses can contain up to 100 characters.").default(""),
   emoji: z.string().trim().max(16).default(""),
