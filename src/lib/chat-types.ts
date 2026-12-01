@@ -57,6 +57,8 @@ export type ChatMessage = {
   // Whether the person reading has saved it for later.
   saved?: boolean;
   viaApp?: string;
+  // Set on a forwarded message. channelName is only given when the original is in a public channel.
+  forwardedFrom?: { channelName: string | null; authorName: string | null; createdAt: string } | null;
   unfurls?: ChatUnfurl[];
   poll?: ChatPoll | null;
   clientId?: string;
@@ -97,6 +99,8 @@ export type ChannelSummary = {
   otherUser?: { id: string; name: string | null; image?: string | null; online?: boolean };
   // This person has muted it: no alerts except direct mentions.
   muted?: boolean;
+  // This person starred it, so it is listed first.
+  starred?: boolean;
   // Archived channels are read-only.
   archived?: boolean;
   // ADMINS makes it announcement-only: only admins and the creator start new posts.
@@ -155,5 +159,7 @@ export const INLINE_ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/gif", 
 type Person = { id: string; name: string | null; image: string | null };
 // A message saved for later, with where it was posted.
 export type SavedItem = { messageId: string; channelId: string; threadRootId: string | null; place: string; author: Person; snippet: string; sentAt: string; savedAt: string };
+// A conversation with text you have not sent yet.
+export type DraftItem = { channelId: string; place: string; snippet: string; body: string; updatedAt: string };
 // A thread in the Threads inbox.
 export type ThreadSummary = { rootId: string; channelId: string; place: string; author: Person; snippet: string; replyCount: number; lastReply: { author: Person; snippet: string; at: string } };

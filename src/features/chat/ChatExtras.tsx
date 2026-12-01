@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Archive, Bookmark, BookmarkCheck, Clock3, Link2, MailOpen, Megaphone, MessagesSquare, X } from "lucide-react";
+import { Archive, Bookmark, BookmarkCheck, Clock3, FilePen, Forward, Hash, Link2, Lock, MailOpen, Megaphone, MessagesSquare, X } from "lucide-react";
 import { Avatar, Button, Input, SkeletonList } from "@/components/Primitives";
 import Modal from "@/components/Modal";
 import { initialsOf } from "@/components/ProfileMenu";
-import type { ChannelSummary, ChatMessage, SavedItem, ThreadSummary } from "@/lib/chat-types";
+import type { ChannelSummary, ChatMessage, DraftItem, SavedItem, ThreadSummary } from "@/lib/chat-types";
 import { messageOf, request } from "./client";
 import styles from "./Chat.module.css";
 
@@ -19,6 +19,7 @@ export const messageLink = (message: { id: string; channelId: string; workspaceI
 // Save for later, copy link and mark unread, shown in a message's action bar.
 export function MessageExtraActions({ message, workspaceId, onStatus }: { message: ChatMessage; workspaceId: string; onStatus: (text: string) => void }) {
   const [saved, setSaved] = useState(Boolean(message.saved));
+  const [forwarding, setForwarding] = useState(false);
   const run = async (action: () => Promise<string>) => { try { onStatus(await action()); } catch (error) { onStatus(messageOf(error)); } };
   const remind = async () => {
     const when = window.prompt("Remind you when? Try 20m, 1h, tomorrow, or 2026-12-01 09:30", "1h");
@@ -46,7 +47,52 @@ export function MessageExtraActions({ message, workspaceId, onStatus }: { messag
       onClick={() => void run(remind)}>
       <Clock3 size={14} />
     </button>
+    {!message.poll && <button type="button" className={styles.actionBtn} aria-label="Forward message" title="Forward"
+      onClick={() => setForwarding(true)}>
+      <Forward size={14} />
+    </button>}
+    {forwarding && <ForwardDialog message={message} workspaceId={workspaceId} onClose={() => setForwarding(false)} onDone={onStatus} />}
   </>;
+}
+
+// A conversation's name as the sidebar shows it: #channel, or the other person in a direct message.
+const conversationName = (channel: ChannelSummary) =>
+  channel.type === "PUBLIC" || channel.type === "PRIVATE" ? `#${channel.name}` : channel.otherUser?.name ?? channel.name ?? "Direct message";
+
+// Picks a conversation you belong to and posts a copy of the message there, labelled as forwarded.
+function ForwardDialog({ message, workspaceId, onClose, onDone }: { message: ChatMessage; workspaceId: string; onClose: () => void; onDone: (text: string) => void }) {
+  const [channels, setChannels] = useState<ChannelSummary[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    request<{ channels: ChannelSummary[] }>(`/api/workspaces/${workspaceId}/channels`)
+      .then(result => setChannels(result.channels.filter(channel => channel.joined && !channel.archived)))
+      .catch(cause => setError(messageOf(cause)));
+  }, [workspaceId]);
+  const shown = (channels ?? []).filter(channel => conversationName(channel).toLowerCase().includes(query.trim().toLowerCase()));
+  const send = async (channel: ChannelSummary) => {
+    setBusy(true); setError("");
+    try {
+      await request(`/api/messages/${message.id}/forward`, { method: "POST", body: JSON.stringify({ channelId: channel.id, clientId: crypto.randomUUID() }) });
+      onDone(`Forwarded to ${conversationName(channel)}.`);
+      onClose();
+    } catch (cause) { setError(messageOf(cause)); setBusy(false); }
+  };
+  return <Modal label="Forward message" className={styles.dialog} onClose={onClose}>
+    <section className={styles.setup}>
+      <div className={styles.setupHeader}><h2>Forward message</h2><button type="button" className={styles.iconBtn} aria-label="Close" onClick={onClose}><X size={18} /></button></div>
+      <Input aria-label="Find a conversation" placeholder="Find a channel or person" value={query} onChange={event => setQuery(event.target.value)} autoFocus />
+      {!channels && !error && <SkeletonList label="Loading conversations…" rows={3} height={32} />}
+      {channels && !shown.length && <p className={styles.settingsNotice}>No conversation matches.</p>}
+      <ul className={styles.settingsMembers}>{shown.map(channel => <li key={channel.id}>
+        {channel.type === "PRIVATE" ? <Lock size={14} aria-hidden="true" /> : channel.type === "PUBLIC" ? <Hash size={14} aria-hidden="true" /> : <MessagesSquare size={14} aria-hidden="true" />}
+        <span className={styles.settingsMember}>{conversationName(channel)}</span>
+        <Button variant="secondary" disabled={busy} onClick={() => void send(channel)}>Send</Button>
+      </li>)}</ul>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
+    </section>
+  </Modal>;
 }
 
 // Rename, posting rules, privacy, archiving and removing members. For the creator and workspace admins.
@@ -155,6 +201,34 @@ export function SavedList({ workspaceId, onOpen }: { workspaceId: string; onOpen
         <span className={styles.listRow}><Avatar small initials={initialsOf(item.author.name ?? "")} src={item.author.image} /><span><strong>{item.author.name ?? "Member"}</strong> {item.snippet}</span></span>
       </button>
       <Button variant="quiet" aria-label={`Remove “${item.snippet.slice(0, 40)}” from saved items`} onClick={() => void unsave(item)}>Remove</Button>
+    </li>)}</ul>
+  </section>;
+}
+
+// Conversations where you started typing and have not sent yet. Opening one puts the draft back in the composer.
+export function DraftsList({ workspaceId, onOpen }: { workspaceId: string; onOpen: (channelId: string) => void }) {
+  const [items, setItems] = useState<DraftItem[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    request<{ drafts: DraftItem[] }>(`/api/workspaces/${workspaceId}/drafts`).then(result => setItems(result.drafts)).catch(cause => setError(messageOf(cause)));
+  }, [workspaceId]);
+  const discard = async (item: DraftItem) => {
+    try {
+      await request(`/api/channels/${item.channelId}/draft`, { method: "PUT", body: JSON.stringify({ body: "" }) });
+      setItems(current => current?.filter(other => other.channelId !== item.channelId) ?? null);
+    } catch (cause) { setError(messageOf(cause)); }
+  };
+  return <section className={styles.listView} aria-label="Drafts">
+    <header><FilePen size={18} aria-hidden="true" /><h2>Drafts</h2><p>Messages you started and have not sent.</p></header>
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {!items && !error && <SkeletonList label="Loading drafts…" height={56} />}
+    {items && !items.length && <div className={styles.empty}><FilePen aria-hidden="true" /><h3>No drafts</h3><p>Anything you type and leave unsent is kept here, so you can finish it later.</p></div>}
+    <ul>{items?.map(item => <li key={item.channelId} className={styles.listItem}>
+      <button type="button" onClick={() => onOpen(item.channelId)}>
+        <span className={styles.listPlace}>{item.place} · {when(item.updatedAt)}</span>
+        <span className={styles.listRow}><span>{item.snippet}</span></span>
+      </button>
+      <Button variant="quiet" aria-label={`Discard the draft in ${item.place}`} onClick={() => void discard(item)}>Discard</Button>
     </li>)}</ul>
   </section>;
 }

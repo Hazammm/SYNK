@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "../../lib/db";
 import { AppError } from "../../lib/errors";
 import { requireChannel, requireWorkspace } from "../../lib/permissions";
-import { channelSchema, dmChannelSchema, extractPlainText, historySchema, messageEditSchema, messageSchema, reactionSchema } from "../../lib/validation";
+import { channelSchema, dmChannelSchema, extractPlainText, forwardSchema, historySchema, idSchema, messageEditSchema, messageSchema, reactionSchema } from "../../lib/validation";
 import { realtime } from "../../lib/realtime";
 import type { ChannelSummary, ChatMessage, MessagePage } from "../../lib/chat-types";
 import { announceNotifications, createChatNotifications, type ChatNotification } from "../notifications/service";
@@ -66,6 +66,7 @@ export async function listChannels(userId: string, workspaceId: string): Promise
           userId: true,
           lastReadAt: true,
           muted: true,
+          starred: true,
           role: true,
           user: { select: { id: true, name: true, image: true } },
         },
@@ -129,6 +130,7 @@ export async function listChannels(userId: string, workspaceId: string): Promise
       mentionCount,
       otherUser,
       muted: userMembership?.muted ?? false,
+      starred: userMembership?.starred ?? false,
       archived: channel.archivedAt !== null,
       postingPolicy: channel.postingPolicy,
       canPost: !channel.archivedAt && (channel.postingPolicy === "EVERYONE" || channel.createdById === userId || member.role === "ADMIN"),
@@ -368,7 +370,7 @@ export async function listMessages(userId: string, channelId: string, input: unk
   return { messages: page.reverse().map(row => ({ ...serializeMessage(row), saved: saved.has(row.id) })), nextCursor: hasMore ? page[0].id : null };
 }
 
-export async function sendMessage(userId: string, channelId: string, input: unknown, extras?: { viaApp?: string }): Promise<ChatMessage> {
+export async function sendMessage(userId: string, channelId: string, input: unknown, extras?: { viaApp?: string; forwardedFromId?: string }): Promise<ChatMessage> {
   const data = messageSchema.parse(input);
   const clientId = data.clientId ?? data.clientMessageId ?? crypto.randomUUID();
   const threadRootId = data.threadRootId ?? data.parentId ?? null;
@@ -410,6 +412,7 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
           alsoInChannel: Boolean(threadRootId && data.alsoInChannel),
           clientId,
           viaApp,
+          forwardedFromId: extras?.forwardedFromId ?? null,
         },
         include,
       });
@@ -448,6 +451,9 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
         people.forEach(item => { if (!notify.some(entry => entry.recipientId === item.authorId)) add(item.authorId, "CHAT_REPLY"); });
       }
       alerts = await createChatNotifications(tx, channelId, notify);
+
+      // A sent top-level message replaces the draft for this conversation.
+      if (!threadRootId) await tx.draft.deleteMany({ where: { userId, channelId } });
 
       // Auto update sender lastReadAt
       await tx.channelMember.updateMany({
@@ -488,6 +494,20 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
   }
 
   return message;
+}
+
+// Forwards a message into another conversation. The person must be able to read the original, and posting goes
+// through sendMessage, so the target's membership, announcement-only and archive rules all apply.
+export async function forwardMessage(userId: string, messageId: string, input: unknown): Promise<ChatMessage> {
+  idSchema.parse(messageId);
+  const { channelId, clientId } = forwardSchema.parse(input);
+  const source = await db.message.findUnique({ where: { id: messageId }, select: { channelId: true, body: true, deletedAt: true, poll: { select: { id: true } } } });
+  // A message in a conversation you cannot read looks the same as one that does not exist.
+  const readable = source && await requireChannel(userId, source.channelId).then(() => true, () => false);
+  if (!source || !readable) throw new AppError(404, "Message not found.");
+  if (source.deletedAt) throw new AppError(400, "Deleted messages can't be forwarded.");
+  if (source.poll) throw new AppError(400, "Polls can't be forwarded.");
+  return sendMessage(userId, channelId, { body: source.body, clientId }, { forwardedFromId: messageId });
 }
 
 export async function editMessage(userId: string, messageId: string, input: unknown): Promise<ChatMessage> {
@@ -693,6 +713,7 @@ export async function getChannel(userId: string, channelId: string): Promise<Cha
           lastReadAt: true,
           role: true,
           muted: true,
+          starred: true,
           user: { select: { id: true, name: true, image: true } },
         },
       },
@@ -731,6 +752,7 @@ export async function getChannel(userId: string, channelId: string): Promise<Cha
     canManageMembers: manager,
     otherUser,
     muted: userMembership?.muted ?? false,
+    starred: userMembership?.starred ?? false,
     archived: Boolean(channel.archivedAt),
     postingPolicy: channel.postingPolicy,
     canPost: !channel.archivedAt && (channel.postingPolicy === "EVERYONE" || manager),
