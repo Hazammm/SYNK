@@ -16,6 +16,8 @@ export type Account = {
   notifications: NotificationPreferences;
   // Words that alert this person when posted in their channels.
   alertKeywords: string[];
+  // Daily quiet hours as 24-hour times in the person's time zone, or null when off.
+  quietHours: { from: string; to: string } | null;
   profile: ProfileDetails;
   status: PersonStatus;
   // Notifications are paused (snoozed or in focus mode) until this time, if set.
