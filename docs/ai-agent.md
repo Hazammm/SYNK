@@ -63,6 +63,7 @@ Conversation memory for the model is kept by a LangGraph checkpointer in a SQLit
 | `find_tickets` | No | No | Searches titles and descriptions in projects the caller can open; at most 10 results. |
 | `create_doc` | Yes | No | Creates a page, optionally under a parent page given by title. |
 | `search_workspace` | No | No | Searches tickets, pages and messages from channels the caller has joined. |
+| `read_channel` | No | No | Reads up to 100 recent messages (1 to 168 hours, default 24) from a public or private channel the caller has joined, so the model can summarise it. Direct messages are never read. |
 
 ### Adding a tool
 
