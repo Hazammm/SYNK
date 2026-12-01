@@ -5,7 +5,7 @@ import { AppError } from "../../lib/errors";
 import { requireChannel, requireWorkspace } from "../../lib/permissions";
 import { realtime } from "../../lib/realtime";
 import { extractPlainText, idSchema } from "../../lib/validation";
-import type { SavedItem, ThreadSummary } from "../../lib/chat-types";
+import type { DraftItem, SavedItem, ThreadSummary } from "../../lib/chat-types";
 import { getChannel } from "./service";
 
 const channelName = z.string().trim().toLowerCase().min(1).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens.");
@@ -144,4 +144,36 @@ export async function listChannelMembers(userId: string, channelId: string) {
     select: { membership: { select: { role: true } }, user: { select: { id: true, name: true, email: true } } },
   });
   return rows.map(row => ({ role: row.membership.role, user: row.user }));
+}
+
+// Drafts: what you started typing in a conversation and have not sent. Saving an empty body removes the draft.
+const draftSchema = z.object({ body: z.string().max(20_000, "This draft is too long to keep.") }).strict();
+
+export async function getDraft(userId: string, channelId: string) {
+  await requireChannel(userId, channelId);
+  const draft = await db.draft.findUnique({ where: { userId_channelId: { userId, channelId } }, select: { body: true } });
+  return { body: draft?.body ?? "" };
+}
+
+export async function saveDraft(userId: string, channelId: string, input: unknown) {
+  const { body } = draftSchema.parse(input);
+  const channel = await requireChannel(userId, channelId);
+  const key = { userId_channelId: { userId, channelId } };
+  if (!extractPlainText(body).trim()) {
+    await db.draft.deleteMany({ where: { userId, channelId } });
+    return { saved: false };
+  }
+  await db.draft.upsert({ where: key, create: { userId, channelId, workspaceId: channel.workspaceId, body }, update: { body } });
+  return { saved: true };
+}
+
+// Your drafts in one workspace, newest first, only in conversations you still belong to.
+export async function listDrafts(userId: string, workspaceId: string): Promise<DraftItem[]> {
+  await requireWorkspace(userId, workspaceId);
+  const rows = await db.draft.findMany({
+    where: { userId, workspaceId, channel: { members: { some: { userId } } } },
+    orderBy: { updatedAt: "desc" }, take: 100,
+    select: { channelId: true, body: true, updatedAt: true, channel: { select: { name: true, type: true } } },
+  });
+  return rows.map(row => ({ channelId: row.channelId, place: placeOf(row.channel), snippet: snippet(row.body), body: row.body, updatedAt: row.updatedAt.toISOString() }));
 }
