@@ -81,10 +81,10 @@ flowchart LR
 | Issue tracking | Per-project access, several boards per project with editable columns, drag and drop with mouse, touch or keyboard, four filters, comments with @mentions, sprints with one active per project |
 | Reports | Burndown with an ideal line, velocity over the last 6 completed sprints, status and assignee breakdowns, CSV export |
 | Docs | Nested Markdown pages per project, formatting toolbar and preview, clickable checklists, edit-conflict protection, PostgreSQL full-text search |
-| Code hosts | GitHub and Bitbucket repositories linked to a project. A pull request that names a ticket key in its title or branch appears on that ticket with its status, kept current by signed webhooks or a manual sync. A merged pull request offers to move the ticket to Done |
+| Code hosts | GitHub and Bitbucket repositories linked to a project. A pull request that names a ticket key in its title or branch appears on that ticket with its status, kept current by signed webhooks or a manual sync. A merged pull request offers to move the ticket to Done. Opened, merged and declined pull requests can be posted to a chosen channel |
 | Time | One running timer per person (server clock, 24-hour cap), manual entries, a weekly report by day, ticket and person, CSV export |
-| Overview and alerts | Your open, overdue and recently completed tickets, active sprints, and live alerts for assignments, comments, mentions, direct messages, thread replies and reactions, with optional browser notifications. Each alert type can be turned off, alerts can be paused, and focus mode pauses them while showing a status |
-| Admin and apps | Rename the workspace, see usage (members, active people, messages, tickets) and download a JSON export. Incoming webhooks let other services post into a channel |
+| Overview and alerts | Your open, overdue and recently completed tickets, active sprints, and live alerts for assignments, comments, mentions, direct messages, thread replies and reactions, with optional browser notifications. Each alert type can be turned off, alerts can be paused, and focus mode pauses them while showing a status. Keyword alerts, daily quiet hours, and an email for mentions left unread |
+| Admin and apps | Rename the workspace, see usage (members, active people, messages, tickets) download a JSON export and read an audit log of administrative changes. Incoming webhooks let other services post into a channel |
 | Synk AI | Five tools: `create_ticket`, `update_ticket` (needs confirmation), `find_tickets`, `create_doc` and `search_workspace`. Each reply lists the actions it took, with links |
 
 
