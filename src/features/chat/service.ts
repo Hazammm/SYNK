@@ -8,6 +8,7 @@ import type { ChannelSummary, ChatMessage, MessagePage } from "../../lib/chat-ty
 import { announceNotifications, createChatNotifications, type ChatNotification } from "../notifications/service";
 import { formatReactions, messageInclude, serializeStoredMessage } from "./serialize";
 import { isCustomReaction, normalizeShortcode } from "../../lib/emoji-shortcode";
+import { matchKeyword } from "../notifications/keywords";
 import { rateLimit } from "../../lib/rate-limit";
 
 type Database = Prisma.TransactionClient;
@@ -427,7 +428,7 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
       }
 
       // Mentions (@Full Name, @group-handle, @channel, @here) count only for people in this channel.
-      const channelMembers = await tx.channelMember.findMany({ where: { channelId }, select: { userId: true, muted: true, user: { select: { name: true } } } });
+      const channelMembers = await tx.channelMember.findMany({ where: { channelId }, select: { userId: true, muted: true, user: { select: { name: true, alertKeywords: true } } } });
       const groups = (await tx.userGroup.findMany({
         where: { workspaceId: channel.workspaceId },
         select: { handle: true, members: { select: { userId: true } } },
@@ -446,6 +447,11 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
       // Every message in a direct message, and @channel or @here, alerts everyone else who has not muted it.
       const direct = channel.type === "DM" || channel.type === "GROUP_DM";
       if (direct || mentioned.channel || mentioned.here) channelMembers.filter(item => !item.muted).forEach(item => add(item.userId, "CHAT_MENTION"));
+      // Keyword alerts, for people this message has not already alerted. Muted channels skip them.
+      const plain = extractPlainText(data.body);
+      channelMembers.forEach(item => {
+        if (item.user.alertKeywords.length && !notify.some(entry => entry.recipientId === item.userId) && matchKeyword(plain, item.user.alertKeywords)) add(item.userId, "CHAT_KEYWORD");
+      });
       if (threadRootId) {
         // The thread's author and everyone who already replied hear about new replies.
         const people = await tx.message.findMany({ where: { OR: [{ id: threadRootId }, { threadRootId }] }, select: { authorId: true }, distinct: ["authorId"] });
