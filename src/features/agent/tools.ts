@@ -2,7 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { ZodError, z } from "zod";
 import { db } from "../../lib/db";
 import { AppError } from "../../lib/errors";
-import { requireWorkspace } from "../../lib/permissions";
+import { requireChannel, requireWorkspace } from "../../lib/permissions";
+import { extractPlainText } from "../../lib/validation";
 import { rateLimit } from "../../lib/rate-limit";
 import { getProject, listProjects } from "../projects/service";
 import { createTicket, findTicketByKey, getTicket, updateTicket } from "../tickets/service";
@@ -234,12 +235,51 @@ const searchWorkspaceTool = defineTool({
   },
 });
 
+// ── read_channel ─────────────────────────────────────────────────────────────
+
+const MAX_READ = 100;
+
+// Recent messages in one channel the caller has joined, oldest first, so the model can summarise them.
+// Direct messages are left out: summarising someone's private conversation is not what this is for.
+const readChannelTool = defineTool({
+  mutates: false,
+  schema: z.object({ channel: text(80), hours: optional(z.number().int().min(1).max(168)) }).strict(),
+  async run({ userId, workspaceId }, args) {
+    const joined = await db.channel.findMany({
+      where: { workspaceId, type: { in: ["PUBLIC", "PRIVATE"] }, members: { some: { userId } } },
+      select: { id: true, name: true },
+    });
+    const match = matchByName(joined, args.channel.replace(/^#/, ""), channel => channel.name);
+    if (match.kind === "many") throw new ToolFailure("ambiguous", `More than one channel matches "${args.channel}".`, match.items.map(channel => `#${channel.name}`));
+    if (match.kind !== "one") throw new ToolFailure("not_found", `You are not in a channel called "${args.channel}". Join it first, or check the name.`);
+    const channel = match.item;
+    await requireChannel(userId, channel.id); // the same check chat uses
+    const hours = args.hours ?? 24;
+    const rows = await db.message.findMany({
+      where: { channelId: channel.id, deletedAt: null, createdAt: { gte: new Date(Date.now() - hours * 3_600_000) } },
+      orderBy: { createdAt: "desc" }, take: MAX_READ,
+      select: { body: true, createdAt: true, threadRootId: true, viaApp: true, author: { select: { name: true } } },
+    });
+    const messages = rows.reverse().map(row => ({
+      author: row.viaApp || row.author.name || "Member", text: clip(extractPlainText(row.body), 500),
+      at: row.createdAt.toISOString().slice(0, 16).replace("T", " "), in_thread: row.threadRootId !== null,
+    }));
+    const span = hours === 24 ? "the last day" : `the last ${hours} hours`;
+    return {
+      ok: true,
+      summary: messages.length ? `Read ${messages.length} message${messages.length === 1 ? "" : "s"} from #${channel.name} in ${span}.` : `No messages in #${channel.name} in ${span}.`,
+      data: { channel: `#${channel.name}`, messages },
+    };
+  },
+});
+
 export const agentTools: Record<string, AgentTool> = {
   create_ticket: createTicketTool,
   update_ticket: updateTicketTool,
   find_tickets: findTicketsTool,
   create_doc: createDocTool,
   search_workspace: searchWorkspaceTool,
+  read_channel: readChannelTool,
 };
 
 // ── Running a tool for the agent ─────────────────────────────────────────────
