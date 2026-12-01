@@ -18,8 +18,8 @@ This page checks Synk against the quality targets in PRD section 15 and says how
 
 | Suite | Tests | Command |
 |---|---:|---|
-| Unit | 62 | `npm test` |
-| Integration (PostgreSQL) | 150, in 14 files | `npm run test:integration` |
+| Unit | 64 | `npm test` |
+| Integration (PostgreSQL) | 160, in 16 files | `npm run test:integration` |
 | End-to-end (Playwright, production build) | 14 | `npm run test:e2e` |
 | Agent (pytest, scripted model) | 46 | `npm run agent:test` |
 | Agent accuracy (real model) | 30 prompts | `npm run agent:eval` |
