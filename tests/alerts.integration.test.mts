@@ -12,7 +12,7 @@ const { createWorkspace, addMember } = await import("../src/features/workspaces/
 const { createChannel, joinChannel, listChannels, sendMessage } = await import("../src/features/chat/service");
 const { setChannelMuted } = await import("../src/features/chat/manage");
 const { getAccount, updateProfile } = await import("../src/features/account/service");
-const { announceNotifications, listNotifications } = await import("../src/features/notifications/service");
+const { announceNotifications, emailMissedAlerts, listNotifications } = await import("../src/features/notifications/service");
 const { setRealtime } = await import("../src/lib/realtime");
 
 // admin: workspace admin. asra and bilal: members.
@@ -111,4 +111,72 @@ test("during quiet hours the alert is kept but does not pop up", async () => {
   } finally {
     setRealtime(undefined);
   }
+});
+
+test("unread mentions are emailed once, after the delay, only to people who still want them", async () => {
+  process.env.MAILTRAP_API_TOKEN = "test-token"; // configured, but the send function below replaces delivery
+  process.env.MAIL_FROM = "noreply@example.test";
+  const sent: Array<{ email: string; titles: string[] }> = [];
+  const send = async ({ email, alerts }: { email: string; alerts: Array<{ title: string }> }) => { sent.push({ email, titles: alerts.map(alert => alert.title) }); };
+  const age = (minutes: number) => db.notification.updateMany({ where: { recipientId: bilal }, data: { createdAt: new Date(Date.now() - minutes * 60_000) } });
+  try {
+    await updateProfile(bilal, { quietHours: null, notifications: { missedEmail: true } });
+    await clearAlerts(bilal);
+    await post(asra, generalId, "@Bilal Ahmed can you review?");
+    await emailMissedAlerts(new Date(), send);
+    assert.equal(sent.length, 0); // too new
+
+    await age(20);
+    assert.deepEqual(await emailMissedAlerts(new Date(), send), { emailed: 1 });
+    const bilalEmail = (await db.user.findUniqueOrThrow({ where: { id: bilal } })).email;
+    assert.deepEqual(sent, [{ email: bilalEmail, titles: ["Asra Khan mentioned you in #general"] }]);
+    await emailMissedAlerts(new Date(), send);
+    assert.equal(sent.length, 1); // only once
+
+    // Read, turned off, or in a channel Bilal has left: no email.
+    sent.length = 0;
+    await clearAlerts(bilal);
+    await post(asra, generalId, "@Bilal Ahmed second one");
+    await db.notification.updateMany({ where: { recipientId: bilal }, data: { readAt: new Date() } });
+    await age(20);
+    await emailMissedAlerts(new Date(), send);
+    await clearAlerts(bilal);
+    await updateProfile(bilal, { notifications: { missedEmail: false } });
+    await post(asra, generalId, "@Bilal Ahmed third one");
+    await age(20);
+    await emailMissedAlerts(new Date(), send);
+    await updateProfile(bilal, { notifications: { missedEmail: true } });
+    const side = await createChannel(asra, workspaceId, { name: `side-${randomUUID().slice(0, 6)}`, type: "PUBLIC" });
+    await joinChannel(bilal, side.id);
+    await clearAlerts(bilal);
+    await post(asra, side.id, "@Bilal Ahmed in the side channel");
+    const { leaveChannel } = await import("../src/features/chat/service");
+    await leaveChannel(bilal, side.id);
+    await age(20);
+    await emailMissedAlerts(new Date(), send);
+    assert.deepEqual(sent, []);
+
+    // Paused: it waits, then goes out once the pause ends.
+    await clearAlerts(bilal);
+    await post(asra, generalId, "@Bilal Ahmed after the pause");
+    await age(20);
+    await db.user.update({ where: { id: bilal }, data: { notificationsPausedUntil: new Date(Date.now() + 3_600_000) } });
+    await emailMissedAlerts(new Date(), send);
+    assert.equal(sent.length, 0);
+    await db.user.update({ where: { id: bilal }, data: { notificationsPausedUntil: null } });
+    await emailMissedAlerts(new Date(), send);
+    assert.equal(sent.length, 1);
+  } finally {
+    process.env.MAILTRAP_API_TOKEN = "";
+    process.env.MAIL_FROM = "";
+  }
+});
+
+test("without email settings the job does nothing", async () => {
+  await clearAlerts(bilal);
+  await post(asra, generalId, "@Bilal Ahmed nobody configured email");
+  await db.notification.updateMany({ where: { recipientId: bilal }, data: { createdAt: new Date(Date.now() - 20 * 60_000) } });
+  let calls = 0;
+  assert.deepEqual(await emailMissedAlerts(new Date(), async () => { calls += 1; }), { emailed: 0 });
+  assert.equal(calls, 0);
 });
