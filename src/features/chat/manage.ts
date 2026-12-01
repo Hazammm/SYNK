@@ -72,6 +72,14 @@ export async function setChannelMuted(userId: string, channelId: string, muted: 
   return { muted: value };
 }
 
+// Stars or unstars a conversation for this person only.
+export async function setChannelStarred(userId: string, channelId: string, starred: unknown) {
+  const value = z.boolean().parse(starred);
+  await requireChannel(userId, channelId);
+  await db.channelMember.update({ where: { channelId_userId: { channelId, userId } }, data: { starred: value } });
+  return { starred: value };
+}
+
 // Marks a message and everything after it as unread for this person.
 export async function markUnread(userId: string, messageId: string) {
   idSchema.parse(messageId);
