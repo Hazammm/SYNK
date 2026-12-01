@@ -95,6 +95,7 @@ model User {
   repositories             Repository[]
   savedMessages            SavedMessage[]
   drafts                   Draft[]
+  announcedRepositories    Repository[]         @relation("RepositoryAnnouncer")
   uploadedEmoji            CustomEmoji[]
   groupMemberships         UserGroupMember[]
   createdGroups            UserGroup[]          @relation("UserGroupCreator")
@@ -298,6 +299,7 @@ model Channel {
   members            ChannelMember[]
   messages           Message[]
   drafts             Draft[]
+  announcedRepositories Repository[]
   pins               Pin[]
   scheduledMessages  ScheduledMessage[]
   incomingWebhooks   IncomingWebhook[]
@@ -693,9 +695,14 @@ model Repository {
   webhookSecret String
   // Whose code-host sign-in is used to read the repository.
   connectedById String?
+  // Pull request opened, merged and declined events are posted here, in the name of whoever chose the channel.
+  announceChannelId String?
+  announceById      String?
   createdAt     DateTime      @default(now())
   project       Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   connectedBy   User?         @relation(fields: [connectedById], references: [id], onDelete: SetNull)
+  announceChannel Channel?    @relation(fields: [announceChannelId], references: [id], onDelete: SetNull)
+  announceBy      User?       @relation("RepositoryAnnouncer", fields: [announceById], references: [id], onDelete: SetNull)
   pullRequests  PullRequest[]
 
   @@unique([projectId, provider, fullName])
