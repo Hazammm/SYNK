@@ -10,9 +10,12 @@ export const workspaceSettingsSchema = z.object({
   invitePolicy: z.enum(["ADMINS", "EVERYONE"]).optional(),
   allowedEmailDomains: z.array(z.string()).max(20).optional(),
   requireGoogleSignIn: z.boolean().optional(),
+  // Days to keep messages (1 to 3650), or null to keep them forever.
+  messageRetentionDays: z.number().int().min(1, "Keep messages for at least a day.").max(3650, "Retention can be up to 10 years.").nullable().optional(),
+  legalHold: z.boolean().optional(),
 }).strict().refine(update => Object.values(update).some(value => value !== undefined), "Nothing to update.");
 
-const settingsSelect = { id: true, name: true, invitePolicy: true, allowedEmailDomains: true, requireGoogleSignIn: true } as const;
+const settingsSelect = { id: true, name: true, invitePolicy: true, allowedEmailDomains: true, requireGoogleSignIn: true, messageRetentionDays: true, legalHold: true } as const;
 
 // Every member can read the name and who may invite; only admins change them.
 export async function getWorkspaceSettings(userId: string, workspaceId: string) {
@@ -28,9 +31,15 @@ export async function updateWorkspaceSettings(userId: string, workspaceId: strin
     ...(update.invitePolicy !== undefined && { invitePolicy: update.invitePolicy }),
     ...(update.allowedEmailDomains !== undefined && { allowedEmailDomains: parseEmailDomains(update.allowedEmailDomains) }),
     ...(update.requireGoogleSignIn !== undefined && { requireGoogleSignIn: update.requireGoogleSignIn }),
+    ...(update.messageRetentionDays !== undefined && { messageRetentionDays: update.messageRetentionDays }),
+    ...(update.legalHold !== undefined && { legalHold: update.legalHold }),
   };
   const updated = await db.workspace.update({ where: { id: workspaceId }, data, select: settingsSelect });
-  const labels = { name: "name", invitePolicy: "who can invite", allowedEmailDomains: "allowed email domains", requireGoogleSignIn: "Google sign-in rule" };
+  const labels = {
+    name: "name", invitePolicy: "who can invite", allowedEmailDomains: "allowed email domains", requireGoogleSignIn: "Google sign-in rule",
+    messageRetentionDays: update.messageRetentionDays ? `message retention to ${update.messageRetentionDays} days` : "message retention to forever",
+    legalHold: update.legalHold ? "legal hold on" : "legal hold off",
+  };
   await audit({ workspaceId, actorId: userId, action: "workspace.settings", target: `Changed ${Object.keys(data).map(key => labels[key as keyof typeof labels]).join(", ")}` });
   return updated;
 }
@@ -99,4 +108,39 @@ export async function exportWorkspace(userId: string, workspaceId: string) {
     truncated: messages.length === EXPORT_LIMIT,
     projects: projects.map(project => ({ ...project, tickets: project.tickets.map(({ column, assignee, ...ticket }) => ({ ...ticket, status: column.name, assignee: assignee?.name ?? null })) })),
   };
+}
+
+// Retention: deletes messages older than each workspace's limit, a batch at a time, unless the workspace is on
+// legal hold. Thread replies and reactions go with their message. Runs from the scheduler.
+const RETENTION_BATCH = 500;
+
+export async function applyRetention(now = new Date()) {
+  const workspaces = await db.workspace.findMany({ where: { messageRetentionDays: { not: null }, legalHold: false }, select: { id: true, messageRetentionDays: true } });
+  let deleted = 0;
+  for (const workspace of workspaces) {
+    const cutoff = new Date(now.getTime() - workspace.messageRetentionDays! * DAY);
+    const old = await db.message.findMany({ where: { workspaceId: workspace.id, createdAt: { lt: cutoff } }, select: { id: true }, take: RETENTION_BATCH });
+    if (!old.length) continue;
+    deleted += (await db.message.deleteMany({ where: { id: { in: old.map(row => row.id) } } })).count;
+  }
+  return { deleted };
+}
+
+// Admin search across every message in the workspace, private channels and direct messages included, for
+// investigations. Each search is written to the audit log, which every admin can read.
+export async function searchAllMessages(userId: string, workspaceId: string, input: unknown) {
+  const { query } = z.object({ query: z.string().trim().min(2, "Type at least 2 characters.").max(200) }).strict().parse(input);
+  await requireWorkspace(userId, workspaceId, "workspace:manage");
+  await audit({ workspaceId, actorId: userId, action: "messages.searched", target: `Searched all messages for "${query}"` });
+  const words = query.split(/\s+/).filter(Boolean).slice(0, 6);
+  const rows = await db.message.findMany({
+    where: { workspaceId, AND: words.map(word => ({ body: { contains: word, mode: "insensitive" as const } })) },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 50,
+    select: { id: true, body: true, createdAt: true, deletedAt: true, author: { select: { name: true, email: true } }, channel: { select: { name: true, type: true } } },
+  });
+  return rows.map(row => ({
+    id: row.id, text: extractPlainText(row.body).slice(0, 300), at: row.createdAt.toISOString(), deleted: row.deletedAt !== null,
+    author: row.author.name ?? row.author.email ?? "Member",
+    place: row.channel.type === "DM" || row.channel.type === "GROUP_DM" ? "Direct message" : `#${row.channel.name}`,
+  }));
 }
