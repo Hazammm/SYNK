@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import nextEnv from "@next/env";
 import { createWorkspaceAs } from "./onboard";
@@ -8,6 +8,8 @@ if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL to a 
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 const { db } = await import("../../src/lib/db");
 let testEmail = "";
+// Next.js keeps the previous channel's page mounted but hidden, so page-level lookups must skip hidden copies.
+const shown = (locator: Locator) => locator.filter({ visible: true });
 
 test.afterEach(async () => {
   const user = testEmail ? await db.user.findUnique({ where: { email: testEmail }, select: { id: true } }) : null;
@@ -33,11 +35,11 @@ test("forward a message, keep a draft, star a channel and use slash commands", a
 
   // Send a message in #general and forward it to the new channel.
   await page.goto(`${base}/chat`);
-  const log = page.getByRole("log", { name: "Channel messages" });
+  const log = shown(page.getByRole("log", { name: "Channel messages" }));
   await expect(log).toHaveAttribute("aria-busy", "false");
-  const composer = page.getByLabel("Message", { exact: true });
+  const composer = shown(page.getByLabel("Message", { exact: true }));
   await composer.fill(`Release notes ${nonce}`);
-  await page.getByRole("button", { name: "Send message", exact: true }).click();
+  await shown(page.getByRole("button", { name: "Send message", exact: true })).click();
   const message = log.locator("article").filter({ hasText: `Release notes ${nonce}` });
   await expect(message).toBeVisible();
   await message.hover();
@@ -46,19 +48,19 @@ test("forward a message, keep a draft, star a channel and use slash commands", a
   await picker.getByLabel("Find a conversation").fill(`random-${nonce}`);
   await picker.getByRole("button", { name: "Send" }).click();
   await expect(message.getByRole("status")).toHaveText(`Forwarded to #random-${nonce}.`);
-  await page.getByRole("button", { name: new RegExp(`random-${nonce}`) }).first().click();
+  await shown(page.getByRole("button", { name: new RegExp(`random-${nonce}`) })).first().click();
   await expect(log.getByText("Forwarded from #general")).toBeVisible();
 
   // Star it: it moves to the Starred section.
-  await page.getByRole("button", { name: "Add to Starred" }).click();
-  await expect(page.getByRole("button", { name: "Remove from Starred" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Starred", exact: true })).toBeVisible(); // the section heading
+  await shown(page.getByRole("button", { name: "Add to Starred" })).click();
+  await expect(shown(page.getByRole("button", { name: "Remove from Starred" }))).toBeVisible();
+  await expect(shown(page.getByRole("button", { name: "Starred", exact: true }))).toBeVisible(); // the section heading
 
   // Leave a draft, open the Drafts view, and come back to it.
   const saved = page.waitForResponse(response => response.url().includes("/draft") && response.request().method() === "PUT");
   await composer.fill(`Unsent idea ${nonce}`);
   await saved;
-  await page.getByRole("button", { name: "Drafts", exact: true }).click();
+  await shown(page.getByRole("button", { name: "Drafts", exact: true })).click();
   const drafts = page.getByRole("region", { name: "Drafts" });
   await expect(drafts.getByText(`Unsent idea ${nonce}`)).toBeVisible();
   await drafts.getByRole("button", { name: new RegExp(`^#random-${nonce}`) }).click();
@@ -71,10 +73,10 @@ test("forward a message, keep a draft, star a channel and use slash commands", a
   await expect(page.getByRole("status").filter({ hasText: "Status updated." })).toBeVisible();
   await composer.fill("/mute");
   await composer.press("Enter");
-  await expect(page.getByRole("button", { name: "Unmute conversation" })).toBeVisible();
+  await expect(shown(page.getByRole("button", { name: "Unmute conversation" }))).toBeVisible();
   await composer.fill("/unmute");
   await composer.press("Enter");
-  await expect(page.getByRole("button", { name: "Mute conversation" })).toBeVisible();
+  await expect(shown(page.getByRole("button", { name: "Mute conversation" }))).toBeVisible();
 
   expect(errors).toEqual([]);
 });
