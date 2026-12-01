@@ -3,8 +3,10 @@ import { requireWorkspaceUser } from "@/lib/workspace-context";
 
 export const instant = false;
 
-export default async function WorkspacePeoplePage({ params }: { params: Promise<{ workspaceId: string }> }) {
+// ?q= opens the directory already filtered, for example from a person in the search results.
+export default async function WorkspacePeoplePage({ params, searchParams }: { params: Promise<{ workspaceId: string }>; searchParams: Promise<{ q?: string }> }) {
   const { workspaceId } = await params;
   const user = await requireWorkspaceUser(workspaceId);
-  return <PeopleDirectory workspaceId={workspaceId} viewerId={user.id} canManage={user.role === "ADMIN"} />;
+  const initialQuery = ((await searchParams).q ?? "").slice(0, 100);
+  return <PeopleDirectory workspaceId={workspaceId} viewerId={user.id} canManage={user.role === "ADMIN"} initialQuery={initialQuery} />;
 }

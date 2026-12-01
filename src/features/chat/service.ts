@@ -402,7 +402,7 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
       }
       await assertCanPost(tx, userId, channel, Boolean(threadRootId));
 
-      const created = await tx.message.create({
+      let created = await tx.message.create({
         data: {
           body: data.body,
           workspaceId: channel.workspaceId,
@@ -417,12 +417,13 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
         include,
       });
 
-      // Link attachments if provided
+      // Link attachments if provided, then read the message again so the reply and the live event include them.
       if (data.attachmentIds && data.attachmentIds.length > 0) {
         await tx.attachment.updateMany({
           where: { id: { in: data.attachmentIds }, uploaderId: userId, workspaceId: channel.workspaceId },
           data: { messageId: created.id },
         });
+        created = await tx.message.findUniqueOrThrow({ where: { id: created.id }, include });
       }
 
       // Mentions (@Full Name, @group-handle, @channel, @here) count only for people in this channel.

@@ -88,6 +88,7 @@ test("a deleted message's attachment is visible only to its uploader again", asy
   const file = await saveAttachment(member, workspaceId, new File(["notes"], "notes.txt", { type: "text/plain" }));
   uploads.push(file.id);
   const message = await sendMessage(member, generalId, { body: "Notes attached", clientMessageId: randomUUID(), attachmentIds: [file.id] });
+  assert.deepEqual(message.attachments?.map(item => item.fileName), ["notes.txt"]); // the sender sees it without reloading
   assert.equal((await readAttachment(third, file.id)).attachment.id, file.id);
   await deleteMessage(member, message.id);
   await assert.rejects(readAttachment(third, file.id), status(404));

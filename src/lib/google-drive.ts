@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { AppError } from "./errors";
-import { MAX_ATTACHMENT_SIZE_BYTES, saveAttachment } from "./attachments";
+import { MAX_ATTACHMENT_SIZE_BYTES, saveAttachment, TOO_LARGE } from "./attachments";
 import {
   driveSearchQuery,
   googleDriveConfigured,
@@ -97,7 +97,7 @@ async function driveResponse(token: string, url: string) {
 
 async function readLimited(response: Response) {
   const declared = Number(response.headers.get("content-length") ?? "0");
-  if (declared > MAX_ATTACHMENT_SIZE_BYTES) throw new AppError(400, "File exceeds maximum size limit of 10MB.");
+  if (declared > MAX_ATTACHMENT_SIZE_BYTES) throw new AppError(400, TOO_LARGE);
   const reader = response.body?.getReader();
   if (!reader) throw new AppError(502, "Google Drive did not return a file.");
   const chunks: Uint8Array[] = [];
@@ -109,7 +109,7 @@ async function readLimited(response: Response) {
       length += value.byteLength;
       if (length > MAX_ATTACHMENT_SIZE_BYTES) {
         await reader.cancel();
-        throw new AppError(400, "File exceeds maximum size limit of 10MB.");
+        throw new AppError(400, TOO_LARGE);
       }
       chunks.push(value);
     }
@@ -149,7 +149,7 @@ export async function importDriveFile(userId: string, workspaceId: string, fileI
   if (!meta?.name || !meta.mimeType) throw new AppError(404, "That Drive file could not be found.");
   if (meta.mimeType === "application/vnd.google-apps.folder") throw new AppError(400, "Choose a file, not a folder.");
   if (meta.size && Number(meta.size) > MAX_ATTACHMENT_SIZE_BYTES) {
-    throw new AppError(400, "File exceeds maximum size limit of 10MB.");
+    throw new AppError(400, TOO_LARGE);
   }
 
   const exported = EXPORTS[meta.mimeType];
