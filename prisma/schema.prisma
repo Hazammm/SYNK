@@ -306,6 +306,8 @@ model ChannelMember {
   role        ChannelMemberRole @default(MEMBER)
   lastReadAt  DateTime?
   muted       Boolean           @default(false)
+  // Starred conversations are listed first in this person's sidebar.
+  starred     Boolean           @default(false)
   joinedAt    DateTime          @default(now())
   channel     Channel           @relation(fields: [channelId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
   membership  Membership        @relation(fields: [workspaceId, userId], references: [workspaceId, userId], onDelete: Cascade)
