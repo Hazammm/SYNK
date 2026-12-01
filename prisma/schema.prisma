@@ -103,6 +103,8 @@ model User {
   reminders                Reminder[]
   pollVotes                PollVote[]
   createdWebhooks          IncomingWebhook[]    @relation("WebhookCreator")
+  apiTokens                ApiToken[]
+  outgoingWebhooks         OutgoingWebhook[]
   auditEntries             AuditLog[]
 }
 
@@ -235,6 +237,8 @@ model Workspace {
   userGroups           UserGroup[]
   incomingWebhooks     IncomingWebhook[]
   auditLog             AuditLog[]
+  apiTokens            ApiToken[]
+  outgoingWebhooks     OutgoingWebhook[]
   scheduledMessages    ScheduledMessage[]
   reminders            Reminder[]
 }
@@ -305,6 +309,7 @@ model Channel {
   members            ChannelMember[]
   messages           Message[]
   drafts             Draft[]
+  outgoingWebhooks   OutgoingWebhook[]
   announcedRepositories Repository[]
   docs               ChannelDoc[]
   pins               Pin[]
@@ -943,4 +948,39 @@ model ChannelDoc {
   doc        Doc      @relation(fields: [docId], references: [id], onDelete: Cascade)
 
   @@id([channelId, docId])
+}
+
+// A token for Synk's public API (/api/v1). Only its hash is stored; the token is shown once, when created.
+// Messages it posts are labelled with its name and sent in the name of the admin who created it.
+model ApiToken {
+  id          String    @id @default(cuid())
+  workspaceId String
+  name        String
+  tokenHash   String    @unique
+  createdById String
+  createdAt   DateTime  @default(now())
+  lastUsedAt  DateTime?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+// Sends each new message in a public channel to an outside address, signed with `secret`.
+model OutgoingWebhook {
+  id          String    @id @default(cuid())
+  workspaceId String
+  channelId   String
+  name        String
+  url         String
+  secret      String
+  createdById String
+  createdAt   DateTime  @default(now())
+  lastSentAt  DateTime?
+  lastStatus  Int?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel     Channel   @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([channelId])
 }
