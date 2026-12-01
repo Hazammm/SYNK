@@ -6,6 +6,7 @@ import { AppError } from "../../lib/errors";
 import { requireChannel, requireProject, type ProjectAction } from "../../lib/permissions";
 import { idSchema } from "../../lib/validation";
 import { sendMessage } from "../chat/service";
+import { audit } from "../audit/service";
 import { CODE_HOSTS, type CodeHost, type HostConnection, type LinkedRepository, type RemoteRepository, type SyncResult, type TicketPullRequest, type TicketPullRequests } from "../../lib/code-host-types";
 import { providers } from "./providers";
 import { fullNameSchema, validSignature, type RemotePullRequest } from "./providers/shared";
@@ -95,13 +96,14 @@ export async function listRepositories(userId: string, projectId: string): Promi
 
 export async function linkRepository(userId: string, projectId: string, input: unknown): Promise<LinkedRepository> {
   const { provider, fullName } = linkRepositorySchema.parse(input);
-  await requireProject(userId, projectId, "project:manage");
+  const { project } = await requireProject(userId, projectId, "project:manage");
   // Asking the host proves this person can read the repository, and gives its exact name and address.
   const remote = await providers[provider].getRepository(await accessToken(userId, provider), fullName);
   const row = await db.repository.create({
     data: { projectId, provider, fullName: remote.fullName, url: remote.url, connectedById: userId, webhookSecret: randomBytes(32).toString("hex") },
     include: repositoryInclude,
   });
+  await audit({ workspaceId: project.workspaceId, actorId: userId, action: "repository.linked", target: `${row.fullName} to ${project.name}` });
   return serializeRepository(row, true);
 }
 
@@ -109,6 +111,8 @@ export async function linkRepository(userId: string, projectId: string, input: u
 export async function unlinkRepository(userId: string, repositoryId: string) {
   const repository = await requireRepository(userId, repositoryId, "project:manage");
   await db.repository.delete({ where: { id: repository.id } });
+  const project = await db.project.findUnique({ where: { id: repository.projectId }, select: { workspaceId: true, name: true } });
+  if (project) await audit({ workspaceId: project.workspaceId, actorId: userId, action: "repository.unlinked", target: `${repository.fullName} from ${project.name}` });
   return { deleted: true };
 }
 
@@ -193,6 +197,8 @@ export async function setAnnounceChannel(userId: string, repositoryId: string, i
   const updated = await db.repository.update({
     where: { id: repository.id }, data: { announceChannelId: channelId, announceById: channelId ? userId : null }, include: repositoryInclude,
   });
+  const owner = await db.project.findUniqueOrThrow({ where: { id: repository.projectId }, select: { workspaceId: true } });
+  await audit({ workspaceId: owner.workspaceId, actorId: userId, action: "repository.updates", target: `${repository.fullName}: ${updated.announceChannel ? `posts to #${updated.announceChannel.name}` : "stopped posting"}` });
   return { repository: serializeRepository(updated, true) };
 }
 
