@@ -73,7 +73,7 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
         {account && <>
           {section === "profile" && <ProfileDetails account={account} onSaved={reload} />}
           {section === "status" && <StatusSettings account={account} onSaved={reload} />}
-          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><DesktopNotifications /></>}
+          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><DesktopNotifications /></>}
           {section === "appearance" && <Appearance />}
           {section === "security" && <><Security account={account} onChanged={reload} /><TwoFactor account={account} onChanged={reload} /></>}
           {section === "workspaces" && <Workspaces account={account} onChanged={reload} />}
@@ -113,6 +113,28 @@ function Notifications({ account, onSaved }: { account: Account; onSaved: () => 
       <label><span><strong>{option.label}</strong><small>{option.description}</small></span>
         <input type="checkbox" role="switch" checked={prefs[option.key]} disabled={busy} onChange={event => toggle(option.key, event.target.checked)} /></label>
     </li>)}</ul>
+    {feedback}
+  </Section>;
+}
+
+// Words that alert you when someone posts them in a channel you are in, written as a comma-separated list.
+function KeywordAlerts({ account, onSaved }: { account: Account; onSaved: () => void }) {
+  const [text, setText] = useState(account.alertKeywords.join(", "));
+  const { busy, run, feedback } = useSaving();
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    void run(async () => {
+      const alertKeywords = text.split(",").map(word => word.trim()).filter(Boolean);
+      await request("/api/me", { method: "PATCH", body: JSON.stringify({ alertKeywords }) });
+      onSaved();
+      return alertKeywords.length ? "Keyword alerts saved." : "Keyword alerts turned off.";
+    });
+  };
+  return <Section title="Keyword alerts" description="Get an alert when someone posts one of these words in a channel you are in. Up to 10 words, separated by commas. Muted channels are skipped.">
+    <form className={styles.form} onSubmit={save}>
+      <label>Words<Input value={text} maxLength={400} placeholder="deploy, outage, SYN-12" onChange={event => setText(event.target.value)} /></label>
+      <Button variant="primary" disabled={busy}>Save keywords</Button>
+    </form>
     {feedback}
   </Section>;
 }
