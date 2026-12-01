@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "../../lib/db";
 import { AppError } from "../../lib/errors";
 import { requireChannel, requireWorkspace } from "../../lib/permissions";
-import { channelSchema, dmChannelSchema, extractPlainText, historySchema, messageEditSchema, messageSchema, reactionSchema } from "../../lib/validation";
+import { channelSchema, dmChannelSchema, extractPlainText, forwardSchema, historySchema, idSchema, messageEditSchema, messageSchema, reactionSchema } from "../../lib/validation";
 import { realtime } from "../../lib/realtime";
 import type { ChannelSummary, ChatMessage, MessagePage } from "../../lib/chat-types";
 import { announceNotifications, createChatNotifications, type ChatNotification } from "../notifications/service";
@@ -368,7 +368,7 @@ export async function listMessages(userId: string, channelId: string, input: unk
   return { messages: page.reverse().map(row => ({ ...serializeMessage(row), saved: saved.has(row.id) })), nextCursor: hasMore ? page[0].id : null };
 }
 
-export async function sendMessage(userId: string, channelId: string, input: unknown, extras?: { viaApp?: string }): Promise<ChatMessage> {
+export async function sendMessage(userId: string, channelId: string, input: unknown, extras?: { viaApp?: string; forwardedFromId?: string }): Promise<ChatMessage> {
   const data = messageSchema.parse(input);
   const clientId = data.clientId ?? data.clientMessageId ?? crypto.randomUUID();
   const threadRootId = data.threadRootId ?? data.parentId ?? null;
@@ -410,6 +410,7 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
           alsoInChannel: Boolean(threadRootId && data.alsoInChannel),
           clientId,
           viaApp,
+          forwardedFromId: extras?.forwardedFromId ?? null,
         },
         include,
       });
@@ -488,6 +489,20 @@ export async function sendMessage(userId: string, channelId: string, input: unkn
   }
 
   return message;
+}
+
+// Forwards a message into another conversation. The person must be able to read the original, and posting goes
+// through sendMessage, so the target's membership, announcement-only and archive rules all apply.
+export async function forwardMessage(userId: string, messageId: string, input: unknown): Promise<ChatMessage> {
+  idSchema.parse(messageId);
+  const { channelId, clientId } = forwardSchema.parse(input);
+  const source = await db.message.findUnique({ where: { id: messageId }, select: { channelId: true, body: true, deletedAt: true, poll: { select: { id: true } } } });
+  // A message in a conversation you cannot read looks the same as one that does not exist.
+  const readable = source && await requireChannel(userId, source.channelId).then(() => true, () => false);
+  if (!source || !readable) throw new AppError(404, "Message not found.");
+  if (source.deletedAt) throw new AppError(400, "Deleted messages can't be forwarded.");
+  if (source.poll) throw new AppError(400, "Polls can't be forwarded.");
+  return sendMessage(userId, channelId, { body: source.body, clientId }, { forwardedFromId: messageId });
 }
 
 export async function editMessage(userId: string, messageId: string, input: unknown): Promise<ChatMessage> {
