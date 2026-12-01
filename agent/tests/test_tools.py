@@ -11,7 +11,7 @@ from .fakes import CONTEXT, FakeSynk
 
 def test_tool_schemas_show_the_model_only_its_own_arguments():
     tools = {tool.name: tool for tool in tool_schemas()}
-    assert list(tools) == ["create_ticket", "update_ticket", "find_tickets", "create_doc", "search_workspace"]
+    assert list(tools) == ["create_ticket", "update_ticket", "find_tickets", "create_doc", "search_workspace", "read_channel"]
     for tool in tools.values():
         properties = tool.tool_call_schema.model_json_schema()["properties"]
         assert "config" not in properties and "token" not in properties
@@ -23,7 +23,7 @@ def test_tool_schemas_show_the_model_only_its_own_arguments():
 
 
 def test_only_tools_that_change_existing_data_ask_for_confirmation():
-    assert {spec.name: spec.confirm for spec in TOOL_SPECS} == {"create_ticket": False, "update_ticket": True, "find_tickets": False, "create_doc": False, "search_workspace": False}
+    assert {spec.name: spec.confirm for spec in TOOL_SPECS} == {"create_ticket": False, "update_ticket": True, "find_tickets": False, "create_doc": False, "search_workspace": False, "read_channel": False}
     assert len({spec.name for spec in TOOL_SPECS}) == len(TOOL_SPECS)
 
 
@@ -33,6 +33,14 @@ def test_arguments_are_validated_and_empty_values_dropped():
     assert clean_args(create, {"priority": "high"}).startswith("title:")
     assert clean_args(create, {"title": "x", "priority": "urgent"}).startswith("priority:")
     assert clean_args(create, "not an object").startswith("title:")
+
+
+def test_read_channel_needs_a_channel_and_reads_at_most_a_week():
+    read = next(spec for spec in TOOL_SPECS if spec.name == "read_channel")
+    assert clean_args(read, {"channel": "#design"}) == {"channel": "#design"}
+    assert clean_args(read, {"channel": "general", "hours": 168}) == {"channel": "general", "hours": 168}
+    assert clean_args(read, {"hours": 5}).startswith("channel:")
+    assert clean_args(read, {"channel": "general", "hours": 500}).startswith("hours:")
 
 
 def test_synk_api_passes_results_through_and_sends_the_token():
