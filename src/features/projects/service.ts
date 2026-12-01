@@ -4,6 +4,7 @@ import { AppError } from "../../lib/errors";
 import { requireProject, requireWorkspace } from "../../lib/permissions";
 import { projectAccessSchema, projectSchema } from "../../lib/validation";
 import type { AccessEntry, BoardSummary, ProjectDetail, ProjectSummary, SprintSummary } from "../../lib/ticket-types";
+import { audit } from "../audit/service";
 
 type Database = Prisma.TransactionClient;
 export const DEFAULT_COLUMNS = [
@@ -47,6 +48,7 @@ export async function createProject(userId: string, workspaceId: string, input: 
     }
     const project = await tx.project.create({ data: { ...data, workspaceId, access: { create: { userId, level: "WRITE" } } } });
     await createBoardRecord(tx, project.id, "Main board");
+    await audit({ workspaceId, actorId: userId, action: "project.created", target: `${project.name} (${project.key})` }, tx);
     return { id: project.id, workspaceId, name: project.name, key: project.key, level: "WRITE" as const };
   });
 }
@@ -92,6 +94,9 @@ export async function setProjectAccess(actorId: string, projectId: string, input
     } else {
       await revokeProjectAccess(tx, userId, [projectId]);
     }
+    const person = await tx.user.findUnique({ where: { id: userId }, select: { name: true, email: true } });
+    const label = level === "WRITE" ? "can edit" : level === "READ" ? "can view" : "no access";
+    await audit({ workspaceId: project.workspaceId, actorId, action: "project.access", target: `${project.name}: ${person?.name ?? person?.email ?? "a member"} ${label}` }, tx);
     return { userId, level };
   });
 }
