@@ -15,3 +15,10 @@
 .list div { display: grid; flex: 1; min-width: 0; }
 .list small { color: var(--muted); font-size: var(--t-xs); }
 .error { color: var(--high); font-size: var(--t-sm); }
+.directory { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin: 0 0 24px; padding: 0; list-style: none; }
+.directory li { display: grid; align-content: start; gap: 6px; }
+.directory p { margin: 0; color: var(--muted); font-size: var(--t-sm); }
+.directory small { color: var(--faint); font-size: var(--t-xs); }
+.ready, .notReady { justify-self: start; padding: 2px 8px; border-radius: var(--r-pill); font-size: var(--t-xs); font-weight: 500; }
+.ready { background: var(--done-soft); color: var(--done); }
+.notReady { background: var(--fill); color: var(--muted); }
