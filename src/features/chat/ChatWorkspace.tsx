@@ -23,7 +23,7 @@ import {
   Trash2,
   Users,
   X,
-  Bell, BellOff, Bookmark, Headphones, MessagesSquare, Settings2, Archive, Forward,
+  Bell, BellOff, Bookmark, Headphones, MessagesSquare, Settings2, Archive, Forward, FilePen,
 } from "lucide-react";
 import { Avatar, Button, Input } from "@/components/Primitives";
 import { INLINE_ATTACHMENT_TYPES, type ChannelSummary, type ChatAttachment, type ChatMessage, type ChatReaction, type WorkspaceSummary } from "@/lib/chat-types";
@@ -37,7 +37,7 @@ import Modal from "@/components/Modal";
 import type { DirectoryPerson } from "@/lib/people-types";
 import { isPaused, type PersonStatus } from "@/lib/account-types";
 import { CHANNEL_UPDATED, STATUS_CHANGED } from "@/lib/events";
-import { ChannelSettingsModal, MessageExtraActions, SavedList, ThreadsInbox } from "./ChatExtras";
+import { ChannelSettingsModal, DraftsList, MessageExtraActions, SavedList, ThreadsInbox } from "./ChatExtras";
 import { TiptapRenderer } from "./TiptapRenderer";
 import { HuddleDock, HuddleHeaderButton, huddleActive, useHuddleSession, type HuddleSession } from "./HuddleBar";
 import PollCard from "./PollCard";
@@ -243,7 +243,7 @@ function WorkspaceChannels({
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
   const [statuses, setStatuses] = useState<Map<string, PersonStatus>>(new Map());
   const [workspaceMembers, setWorkspaceMembers] = useState<Member[]>([]);
-  const [view, setView] = useState<"threads" | "saved" | null>(null);
+  const [view, setView] = useState<"threads" | "saved" | "drafts" | null>(null);
   const [sideMenu, setSideMenu] = useState<"workspace" | "channels" | null>(null);
   const [folded, setFolded] = useState({ channels: false, dms: false });
   const huddle = useHuddleSession();
@@ -335,6 +335,16 @@ function WorkspaceChannels({
     window.addEventListener(STATUS_CHANGED, changed);
     return () => window.removeEventListener(STATUS_CHANGED, changed);
   }, []);
+
+  // Opens a conversation from the Drafts view; its composer restores the draft.
+  const openChannel = useCallback(
+    (channelId: string) => {
+      setView(null);
+      setSelected(channelId);
+      router.push(`/w/${workspace.id}/chat/${channelId}`, { scroll: false });
+    },
+    [router, workspace.id]
+  );
 
   // Opens a message from the Threads or Saved view in its channel.
   const openMessage = useCallback(
@@ -457,6 +467,10 @@ function WorkspaceChannels({
               <button className={`${styles.channel} ${view === "saved" ? styles.active : ""}`} aria-pressed={view === "saved"} onClick={() => setView("saved")}>
                 <Bookmark size={15} />
                 <span className={styles.channelName}>Saved for later</span>
+              </button>
+              <button className={`${styles.channel} ${view === "drafts" ? styles.active : ""}`} aria-pressed={view === "drafts"} onClick={() => setView("drafts")}>
+                <FilePen size={15} />
+                <span className={styles.channelName}>Drafts</span>
               </button>
             </div>
 
@@ -703,6 +717,8 @@ function WorkspaceChannels({
             <ThreadsInbox workspaceId={workspace.id} onOpen={openMessage} />
           ) : view === "saved" ? (
             <SavedList workspaceId={workspace.id} onOpen={openMessage} />
+          ) : view === "drafts" ? (
+            <DraftsList workspaceId={workspace.id} onOpen={openChannel} />
           ) : channel?.joined ? (
             <ChannelView
               key={channel.id}
