@@ -52,18 +52,20 @@ test("forward a message, keep a draft, star a channel and use slash commands", a
   // Star it: it moves to the Starred section.
   await page.getByRole("button", { name: "Add to Starred" }).click();
   await expect(page.getByRole("button", { name: "Remove from Starred" })).toBeVisible();
-  await expect(page.getByText("Starred", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Starred", exact: true })).toBeVisible(); // the section heading
 
   // Leave a draft, open the Drafts view, and come back to it.
+  const saved = page.waitForResponse(response => response.url().includes("/draft") && response.request().method() === "PUT");
   await composer.fill(`Unsent idea ${nonce}`);
-  await page.waitForResponse(response => response.url().includes("/draft") && response.request().method() === "PUT");
+  await saved;
   await page.getByRole("button", { name: "Drafts", exact: true }).click();
   const drafts = page.getByRole("region", { name: "Drafts" });
   await expect(drafts.getByText(`Unsent idea ${nonce}`)).toBeVisible();
   await drafts.getByRole("button", { name: new RegExp(`^#random-${nonce}`) }).click();
   await expect(composer).toHaveText(`Unsent idea ${nonce}`);
 
-  // Slash commands: set a status, then mute and unmute the channel.
+  // Slash commands: set a status, then mute and unmute the channel. The composer waits for the history to load.
+  await expect(log).toHaveAttribute("aria-busy", "false");
   await composer.fill("/status 🎉 Launch day");
   await composer.press("Enter");
   await expect(page.getByRole("status").filter({ hasText: "Status updated." })).toBeVisible();

@@ -17,10 +17,10 @@ export function localTime(timezone: string, now = new Date()) {
   try { return now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZone: timezone }); } catch { return ""; }
 }
 
-export default function PeopleDirectory({ workspaceId, viewerId, canManage = false }: { workspaceId: string; viewerId: string; canManage?: boolean }) {
+export default function PeopleDirectory({ workspaceId, viewerId, canManage = false, initialQuery = "" }: { workspaceId: string; viewerId: string; canManage?: boolean; initialQuery?: string }) {
   const [people, setPeople] = useState<DirectoryPerson[] | null>(null);
   const [error, setError] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [title, setTitle] = useState("");
   const [location, setLocation] = useState("");
   const [onlineOnly, setOnlineOnly] = useState(false);

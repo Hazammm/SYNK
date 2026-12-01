@@ -40,6 +40,13 @@ This work closes the gaps found in the Synk vs Slack comparison and the review n
 * **Ctrl+K** (⌘K on a Mac) opens a quick switcher for pages, channels, direct messages and people. Enter on "Search everything" opens the full results.
 * Message search understands `from:@name` (or `from:"Full Name"`), `in:#channel`, `before:YYYY-MM-DD`, `after:YYYY-MM-DD`, `has:link` and `has:file`. With any of these, only messages are searched.
 * Message results link to the message itself.
+* Workspace search also finds **files** by name, in channels you have joined, and **people** in the workspace by name, email or title. A person result opens the People directory filtered to them.
+
+## Files
+
+* Drag files onto the composer, or paste a screenshot, to upload them. The **+** menu still works.
+* Files can be up to 25 MB, or whatever `MAX_UPLOAD_MB` sets (1 to 100).
+* A PDF has a preview link that opens it in the browser's own PDF viewer in a new tab. The server previews it only if the file really starts with the PDF signature; anything else, including an HTML file renamed to `.pdf`, still downloads. Other files download as before.
 
 ## Security
 

@@ -10,7 +10,9 @@ const MAX_WORDS = 6;
 export type WorkspaceSearchResult =
   | { type: "ticket"; id: string; title: string; snippet: string; score: number; key: string; projectId: string; boardId: string; status: string }
   | { type: "doc"; id: string; title: string; snippet: string; score: number; projectId: string; project: string }
-  | { type: "message"; id: string; title: string; snippet: string; score: number; channel: string; channelId?: string; threadRootId?: string | null; sender: string; createdAt: string };
+  | { type: "message"; id: string; title: string; snippet: string; score: number; channel: string; channelId?: string; threadRootId?: string | null; sender: string; createdAt: string }
+  | { type: "file"; id: string; title: string; snippet: string; score: number; channelId: string; messageId: string; threadRootId: string | null; mimeType: string }
+  | { type: "person"; id: string; title: string; snippet: string; score: number };
 
 // Slack-style modifiers in a search: from:@name, in:#channel, before:2026-11-01, after:2026-10-01, has:link, has:file.
 export type SearchFilters = { text: string; from?: string; in?: string; before?: Date; after?: Date; has: ("link" | "file")[] };
@@ -40,8 +42,9 @@ const hasModifiers = (filters: SearchFilters) => Boolean(filters.from || filters
 const allWords = (words: string[], fields: string[]) =>
   words.map(word => ({ OR: fields.map(field => ({ [field]: { contains: word, mode: "insensitive" } })) }));
 
-// One search across tickets, pages and chat messages, limited to what the caller can see:
-// tickets and pages in projects they can open, messages in channels they have joined.
+// One search across tickets, pages, chat messages, files and people, limited to what the caller can see:
+// tickets and pages in projects they can open, messages and files in channels they have joined, and
+// members of this workspace.
 export async function searchWorkspace(userId: string, workspaceId: string, input: unknown): Promise<WorkspaceSearchResult[]> {
   const { query: raw } = docSearchSchema.parse(input);
   await requireWorkspace(userId, workspaceId);
@@ -53,7 +56,8 @@ export async function searchWorkspace(userId: string, workspaceId: string, input
   const lower = query.toLowerCase();
   const visibleProject = { workspaceId, access: { some: { userId } } } satisfies Prisma.ProjectWhereInput;
 
-  const [tickets, docs, messages] = await Promise.all([
+  const joinedChannel = { workspaceId, members: { some: { userId } } } satisfies Prisma.ChannelWhereInput;
+  const [tickets, docs, messages, files, people] = await Promise.all([
     messagesOnly || !words.length ? [] : db.ticket.findMany({
       where: { project: visibleProject, AND: allWords(words, ["title", "description"]) as Prisma.TicketWhereInput[] },
       select: { id: true, key: true, title: true, description: true, projectId: true, boardId: true, column: { select: { name: true } } },
@@ -75,6 +79,18 @@ export async function searchWorkspace(userId: string, workspaceId: string, input
       select: { id: true, channelId: true, threadRootId: true, body: true, createdAt: true, channel: { select: { id: true, name: true } }, author: { select: { name: true } } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: messagesOnly ? PER_KIND * 3 : PER_KIND,
     }),
+    // Files by name, in messages that still exist in channels the caller has joined.
+    messagesOnly || !words.length ? [] : db.attachment.findMany({
+      where: { workspaceId, message: { deletedAt: null, channel: joinedChannel }, AND: allWords(words, ["fileName"]) as Prisma.AttachmentWhereInput[] },
+      select: { id: true, fileName: true, mimeType: true, message: { select: { id: true, channelId: true, threadRootId: true, channel: { select: { name: true, type: true } }, author: { select: { name: true } } } } },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: PER_KIND,
+    }),
+    // People in this workspace by name, email or title.
+    messagesOnly || !words.length ? [] : db.membership.findMany({
+      where: { workspaceId, user: { AND: allWords(words, ["name", "email", "title"]) as Prisma.UserWhereInput[] } },
+      select: { user: { select: { id: true, name: true, email: true, title: true } } },
+      orderBy: { user: { name: "asc" } }, take: PER_KIND,
+    }),
   ]);
 
   const results: WorkspaceSearchResult[] = [
@@ -86,6 +102,14 @@ export async function searchWorkspace(userId: string, workspaceId: string, input
     ...messages.map(message => ({
       type: "message" as const, id: message.id, title: `#${message.channel.name ?? "general"} · ${message.author.name ?? "Member"}`, channel: message.channel.name ?? "general",
       channelId: message.channelId, threadRootId: message.threadRootId, sender: message.author.name ?? "Member", createdAt: message.createdAt.toISOString(), snippet: snippetOf(extractPlainText(message.body), query), score: 0.5,
+    })),
+    ...files.flatMap(file => file.message ? [{
+      type: "file" as const, id: file.id, title: file.fileName, mimeType: file.mimeType, channelId: file.message.channelId, messageId: file.message.id, threadRootId: file.message.threadRootId,
+      snippet: `${file.message.channel.type === "DM" || file.message.channel.type === "GROUP_DM" ? "Direct message" : `#${file.message.channel.name}`} · ${file.message.author.name ?? "Member"}`, score: 0.55,
+    }] : []),
+    ...people.map(({ user }) => ({
+      type: "person" as const, id: user.id, title: user.name ?? user.email ?? "Member", snippet: [user.title, user.email].filter(Boolean).join(" · "),
+      score: user.name?.toLowerCase().startsWith(lower) ? 0.9 : 0.7,
     })),
   ];
   return results.sort((a, b) => b.score - a.score);
