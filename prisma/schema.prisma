@@ -103,6 +103,7 @@ model User {
   reminders                Reminder[]
   pollVotes                PollVote[]
   createdWebhooks          IncomingWebhook[]    @relation("WebhookCreator")
+  auditEntries             AuditLog[]
 }
 
 enum TicketPriority {
@@ -229,6 +230,7 @@ model Workspace {
   customEmoji          CustomEmoji[]
   userGroups           UserGroup[]
   incomingWebhooks     IncomingWebhook[]
+  auditLog             AuditLog[]
   scheduledMessages    ScheduledMessage[]
   reminders            Reminder[]
 }
@@ -908,4 +910,18 @@ model IncomingWebhook {
   createdBy   User      @relation("WebhookCreator", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@index([workspaceId])
+}
+
+// Who changed what in a workspace's administration: members, invites, settings, channels, projects and apps.
+model AuditLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  actorId     String?
+  action      String
+  target      String
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor       User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
 }
