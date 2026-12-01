@@ -2157,8 +2157,9 @@ button.pinCard { display: block; width: 100%; margin-bottom: 6px; color: inherit
   list-style: none;
 }
 
-.listView li > button,
-.listItem > button {
+/* The card is the first button; a trailing action (Remove, Discard) keeps its normal button style. */
+.listView li > button:first-child,
+.listItem > button:first-child {
   display: grid;
   flex: 1;
   gap: 4px;
@@ -2173,7 +2174,7 @@ button.pinCard { display: block; width: 100%; margin-bottom: 6px; color: inherit
   cursor: pointer;
 }
 
-.listView li > button:hover {
+.listView li > button:first-child:hover {
   border-color: var(--border-strong);
 }
 
