@@ -8,7 +8,7 @@ import { messageOf, request } from "@/lib/client-http";
 import { Section, useSaving } from "@/features/account/PersonalSettings";
 import styles from "@/features/account/Settings.module.css";
 
-type Settings = { id: string; name: string; invitePolicy: "ADMINS" | "EVERYONE"; allowedEmailDomains: string[]; requireGoogleSignIn: boolean };
+type Settings = { id: string; name: string; invitePolicy: "ADMINS" | "EVERYONE"; allowedEmailDomains: string[]; requireGoogleSignIn: boolean; messageRetentionDays: number | null; legalHold: boolean };
 type Analytics = {
   members: number; newMembers: number; channels: number;
   messages: { week: number; month: number }; activeMembers: { week: number; month: number };
@@ -23,7 +23,7 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
   const [domains, setDomains] = useState("");
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [error, setError] = useState("");
-  const rename = useSaving(), policy = useSaving(), join = useSaving();
+  const rename = useSaving(), policy = useSaving(), join = useSaving(), retention = useSaving();
 
   useEffect(() => {
     request<{ workspace: Settings }>(`/api/workspaces/${workspaceId}`).then(result => {
@@ -93,6 +93,8 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
     <Section title="Export data" description="Download members, public channels with their messages, and projects with their tickets as a JSON file. Private channels and direct messages are not included.">
       <a className={styles.download} href={`/api/workspaces/${workspaceId}/export`} download><Download size={15} aria-hidden="true" /> Download export</a>
     </Section>
+    <Retention settings={settings} onSave={(body, done) => save(body, done, retention)} saving={retention} />
+    <MessageSearch workspaceId={workspaceId} />
     <AuditLog workspaceId={workspaceId} />
   </>;
 }
@@ -105,6 +107,7 @@ const AUDIT_LABELS: Record<string, string> = {
   "project.created": "Created a project", "project.access": "Changed project access",
   "repository.linked": "Linked a repository", "repository.unlinked": "Unlinked a repository", "repository.updates": "Changed repository updates",
   "app.created": "Added an app", "app.deleted": "Removed an app",
+  "messages.searched": "Searched all messages",
 };
 
 // Who changed what in this workspace's administration, newest first.
@@ -161,5 +164,47 @@ function EmojiAdmin({ workspaceId }: { workspaceId: string }) {
     <ul className={styles.workspaces}>
       {items.map(item => <li key={item.shortcode}><span><strong>:{item.shortcode}:</strong></span><Button type="button" variant="quiet" onClick={() => remove(item.shortcode)}>Remove</Button></li>)}
     </ul>
+  </Section>;
+}
+
+// How long messages are kept, and a legal hold that pauses deletion.
+function Retention({ settings, onSave, saving }: { settings: Settings; onSave: (body: Partial<Settings>, done: string) => void; saving: ReturnType<typeof useSaving> }) {
+  const [days, setDays] = useState(settings.messageRetentionDays ? String(settings.messageRetentionDays) : "");
+  return <Section title="Message retention" description="Delete messages older than a number of days, checked continuously. Deleted messages cannot be recovered. A legal hold pauses all deletion.">
+    <form className={styles.form} onSubmit={event => { event.preventDefault(); onSave({ messageRetentionDays: days ? Number(days) : null }, days ? `Messages older than ${days} days will be deleted.` : "Messages are kept forever."); }}>
+      <label>Keep messages for (days)<Input type="number" min={1} max={3650} placeholder="Forever" value={days} onChange={event => setDays(event.target.value)} /></label>
+      <Button variant="primary" disabled={saving.busy}>Save retention</Button>
+    </form>
+    <label className={styles.switchRow}>
+      <span><strong>Legal hold</strong><small>Keeps every message, whatever the retention setting, until it is turned off.</small></span>
+      <input type="checkbox" role="switch" checked={settings.legalHold} disabled={saving.busy} onChange={event => onSave({ legalHold: event.target.checked }, event.target.checked ? "Legal hold is on. Nothing will be deleted." : "Legal hold is off.")} />
+    </label>
+    {saving.feedback}
+  </Section>;
+}
+
+type FoundMessage = { id: string; text: string; at: string; deleted: boolean; author: string; place: string };
+
+// Search every message, private channels and direct messages included. Each search is recorded in the audit log.
+function MessageSearch({ workspaceId }: { workspaceId: string }) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<FoundMessage[] | null>(null);
+  const [error, setError] = useState("");
+  const search = async (event: React.FormEvent) => {
+    event.preventDefault(); setError("");
+    try { setResults((await request<{ messages: FoundMessage[] }>(`/api/workspaces/${workspaceId}/messages/search?query=${encodeURIComponent(query)}`)).messages); }
+    catch (cause) { setError(messageOf(cause)); }
+  };
+  return <Section title="Search all messages" description="For investigations: searches every message, including private channels and direct messages. Every search is recorded in the audit log.">
+    <form className={styles.form} onSubmit={search}>
+      <label>Words<Input value={query} maxLength={200} onChange={event => setQuery(event.target.value)} /></label>
+      <Button variant="primary">Search</Button>
+    </form>
+    {error && <p role="alert" className={styles.error}>{error}</p>}
+    {results && !results.length && <p className={styles.muted}>No messages matched.</p>}
+    {results && results.length > 0 && <ul className={styles.workspaces} aria-label="Matching messages">{results.map(item => <li key={item.id}>
+      <span><strong>{item.place} · {item.author}</strong>{item.deleted ? "(deleted) " : ""}{item.text}</span>
+      <small>{new Date(item.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
+    </li>)}</ul>}
   </Section>;
 }

@@ -215,6 +215,10 @@ model Workspace {
   allowedEmailDomains  String[]           @default([])
   // New members must sign in with Google (existing password members keep their accounts).
   requireGoogleSignIn  Boolean            @default(false)
+  // Messages older than this many days are deleted every day; null keeps them forever.
+  messageRetentionDays Int?
+  // While on, nothing is deleted by retention, so messages can be kept for an investigation.
+  legalHold            Boolean            @default(false)
   createdById          String
   createdAt            DateTime           @default(now())
   createdBy            User               @relation("WorkspaceCreator", fields: [createdById], references: [id], onDelete: Restrict)

@@ -155,6 +155,8 @@ export const TYPING_TTL_MS = 4000;
 
 // Attachment types shown in the browser; every other file is offered as a download.
 export const INLINE_ATTACHMENT_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+// Audio and video, including recorded clips, play in the message. They cannot run script, so they are served inline.
+export const PLAYABLE_ATTACHMENT_TYPES = ["audio/webm", "audio/ogg", "audio/mpeg", "audio/mp4", "video/webm", "video/mp4"];
 
 type Person = { id: string; name: string | null; image: string | null };
 // A message saved for later, with where it was posted.

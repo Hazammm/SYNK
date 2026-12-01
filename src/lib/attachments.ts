@@ -4,7 +4,7 @@ import { db } from "./db";
 import { AppError } from "./errors";
 import { requireChannel, requireWorkspace } from "./permissions";
 import { idSchema } from "./validation";
-import { INLINE_ATTACHMENT_TYPES } from "./chat-types";
+import { INLINE_ATTACHMENT_TYPES, PLAYABLE_ATTACHMENT_TYPES } from "./chat-types";
 
 const UPLOAD_DIR = join(process.cwd(), ".uploads");
 
@@ -85,7 +85,7 @@ export const isPdf = (attachment: { mimeType: string }, data: Uint8Array) =>
   attachment.mimeType === "application/pdf" && Buffer.from(data.subarray(0, 5)).toString("latin1") === "%PDF-";
 
 export function attachmentHeaders(attachment: { fileName: string; mimeType: string; size: number }, previewPdf = false) {
-  const inline = INLINE_ATTACHMENT_TYPES.includes(attachment.mimeType);
+  const inline = INLINE_ATTACHMENT_TYPES.includes(attachment.mimeType) || PLAYABLE_ATTACHMENT_TYPES.includes(attachment.mimeType);
   if (previewPdf) {
     return {
       "Content-Type": "application/pdf",
