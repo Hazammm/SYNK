@@ -23,7 +23,7 @@ import {
   Trash2,
   Users,
   X,
-  Bell, BellOff, Bookmark, Headphones, MessagesSquare, Settings2, Archive, Forward, FilePen,
+  Bell, BellOff, Bookmark, Headphones, MessagesSquare, Settings2, Archive, Forward, FilePen, Star,
 } from "lucide-react";
 import { Avatar, Button, Input } from "@/components/Primitives";
 import { INLINE_ATTACHMENT_TYPES, type ChannelSummary, type ChatAttachment, type ChatMessage, type ChatReaction, type WorkspaceSummary } from "@/lib/chat-types";
@@ -245,11 +245,11 @@ function WorkspaceChannels({
   const [workspaceMembers, setWorkspaceMembers] = useState<Member[]>([]);
   const [view, setView] = useState<"threads" | "saved" | "drafts" | null>(null);
   const [sideMenu, setSideMenu] = useState<"workspace" | "channels" | null>(null);
-  const [folded, setFolded] = useState({ channels: false, dms: false });
+  const [folded, setFolded] = useState({ starred: false, channels: false, dms: false });
   const huddle = useHuddleSession();
   const toggleSideMenu = (menu: "workspace" | "channels") => setSideMenu(current => (current === menu ? null : menu));
   const runSideMenu = (action: () => void) => { setSideMenu(null); action(); };
-  const fold = (section: "channels" | "dms") => setFolded(current => ({ ...current, [section]: !current[section] }));
+  const fold = (section: "starred" | "channels" | "dms") => setFolded(current => ({ ...current, [section]: !current[section] }));
 
   useEffect(() => {
     if (!sideMenu) return;
@@ -260,13 +260,15 @@ function WorkspaceChannels({
     return () => { document.removeEventListener("mousedown", outside); document.removeEventListener("keydown", escape); };
   }, [sideMenu]);
 
-  // Split into Channels vs Direct Messages
+  // Split into Starred, Channels and Direct Messages. A starred conversation is listed only under Starred.
+  const isDirect = (c: ChannelSummary) => c.type === "DM" || c.type === "GROUP_DM";
+  const starredChannels = useMemo(() => channels.filter(c => c.joined && c.starred), [channels]);
   const textChannels = useMemo(
-    () => channels.filter(c => c.type === "PUBLIC" || c.type === "PRIVATE"),
+    () => channels.filter(c => !isDirect(c) && !(c.joined && c.starred)),
     [channels]
   );
   const directMessages = useMemo(
-    () => channels.filter(c => c.type === "DM" || c.type === "GROUP_DM"),
+    () => channels.filter(c => isDirect(c) && !c.starred),
     [channels]
   );
 
@@ -335,6 +337,57 @@ function WorkspaceChannels({
     window.addEventListener(STATUS_CHANGED, changed);
     return () => window.removeEventListener(STATUS_CHANGED, changed);
   }, []);
+
+  // One sidebar row for a channel or a direct message. A folded section still shows the open and unread ones.
+  const channelRow = (item: ChannelSummary, sectionFolded: boolean) => {
+    const isActive = !view && selected === item.id;
+    const hasUnread = !isActive && (item.unreadCount ?? 0) > 0;
+    const hasMentions = !isActive && (item.mentionCount ?? 0) > 0;
+    if (sectionFolded && !isActive && !hasUnread && !hasMentions) return null;
+    return (
+                  <button
+                    key={item.id}
+                    className={`${styles.channel} ${isActive ? styles.active : ""} ${hasUnread ? styles.hasUnread : ""} ${item.muted || item.archived ? styles.dimmed : ""}`}
+                    onClick={() => selectChannel(item.id)}
+                  >
+                    {item.archived ? <Archive size={15} /> : item.isPrivate ? <LockKeyhole size={15} /> : <Hash size={15} />}
+                    <span className={styles.channelName}>{item.name}</span>
+                    <div className={styles.channelBadges}>
+                      {huddleActive(huddle.rooms, item.id) && <Headphones size={12} className={styles.huddleLive} aria-label="Huddle in progress" />}
+                      {item.muted && <BellOff size={12} aria-label="Muted" />}
+                      {!item.joined && <small className={styles.joinBadge}>Join</small>}
+                      {hasMentions && <span className={styles.mentionBadge}>@{item.mentionCount}</span>}
+                      {hasUnread && !hasMentions && <span className={styles.unreadBadge}>{item.unreadCount}</span>}
+                    </div>
+                  </button>
+    );
+  };
+  const dmRow = (item: ChannelSummary, sectionFolded: boolean) => {
+    const isActive = !view && selected === item.id;
+    const displayName = item.otherUser?.name ?? item.name ?? "Direct Message";
+    const isOnline = item.otherUser ? onlineUserIds.has(item.otherUser.id) : false;
+    const hasUnread = !isActive && (item.unreadCount ?? 0) > 0;
+    const hasMentions = !isActive && (item.mentionCount ?? 0) > 0;
+    if (sectionFolded && !isActive && !hasUnread && !hasMentions) return null;
+    return (
+                  <button
+                    key={item.id}
+                    className={`${styles.dmItem} ${isActive ? styles.active : ""} ${hasUnread ? styles.hasUnread : ""} ${item.muted ? styles.dimmed : ""}`}
+                    onClick={() => selectChannel(item.id)}
+                  >
+                    <div className={styles.dmAvatarWrapper}>
+                      <Avatar small initials={initials(displayName)} src={item.otherUser?.image} online={isOnline} paused={item.type === "DM" && isPaused(statuses.get(item.otherUser?.id ?? ""))} />
+                    </div>
+                    <span className={styles.channelName}>{displayName}</span>
+                    {item.type === "DM" && <StatusEmoji userId={item.otherUser?.id} />}
+                    <div className={styles.channelBadges}>
+                      {huddleActive(huddle.rooms, item.id) && <Headphones size={12} className={styles.huddleLive} aria-label="Huddle in progress" />}
+                      {hasMentions && <span className={styles.mentionBadge}>@{item.mentionCount}</span>}
+                      {hasUnread && !hasMentions && <span className={styles.unreadBadge}>{item.unreadCount}</span>}
+                    </div>
+                  </button>
+    );
+  };
 
   // Opens a conversation from the Drafts view; its composer restores the draft.
   const openChannel = useCallback(
@@ -474,6 +527,18 @@ function WorkspaceChannels({
               </button>
             </div>
 
+            {starredChannels.length > 0 && (
+              <div className={styles.section}>
+                <div className={styles.sideHeading}>
+                  <button type="button" className={styles.sectionToggle} aria-expanded={!folded.starred} onClick={() => fold("starred")}>
+                    <ChevronDown size={14} aria-hidden="true" />
+                    <strong>Starred</strong>
+                  </button>
+                </div>
+                {starredChannels.map(item => (isDirect(item) ? dmRow(item, folded.starred) : channelRow(item, folded.starred)))}
+              </div>
+            )}
+
             <div className={styles.section}>
               <div className={styles.sideHeading}>
                 <button type="button" className={styles.sectionToggle} aria-expanded={!folded.channels} onClick={() => fold("channels")}>
@@ -492,30 +557,7 @@ function WorkspaceChannels({
 
               {loading && <p className={styles.role}>Loading channels…</p>}
 
-              {textChannels.map(item => {
-                const isActive = !view && selected === item.id;
-                const hasUnread = !isActive && (item.unreadCount ?? 0) > 0;
-                const hasMentions = !isActive && (item.mentionCount ?? 0) > 0;
-                if (folded.channels && !isActive && !hasUnread && !hasMentions) return null;
-
-                return (
-                  <button
-                    key={item.id}
-                    className={`${styles.channel} ${isActive ? styles.active : ""} ${hasUnread ? styles.hasUnread : ""} ${item.muted || item.archived ? styles.dimmed : ""}`}
-                    onClick={() => selectChannel(item.id)}
-                  >
-                    {item.archived ? <Archive size={15} /> : item.isPrivate ? <LockKeyhole size={15} /> : <Hash size={15} />}
-                    <span className={styles.channelName}>{item.name}</span>
-                    <div className={styles.channelBadges}>
-                      {huddleActive(huddle.rooms, item.id) && <Headphones size={12} className={styles.huddleLive} aria-label="Huddle in progress" />}
-                      {item.muted && <BellOff size={12} aria-label="Muted" />}
-                      {!item.joined && <small className={styles.joinBadge}>Join</small>}
-                      {hasMentions && <span className={styles.mentionBadge}>@{item.mentionCount}</span>}
-                      {hasUnread && !hasMentions && <span className={styles.unreadBadge}>{item.unreadCount}</span>}
-                    </div>
-                  </button>
-                );
-              })}
+              {textChannels.map(item => channelRow(item, folded.channels))}
 
               {!folded.channels && (
                 <div className={styles.sideMenuWrap} data-side-menu>
@@ -546,33 +588,7 @@ function WorkspaceChannels({
                 </div>
               </div>
 
-              {directMessages.map(item => {
-                const isActive = !view && selected === item.id;
-                const displayName = item.otherUser?.name ?? item.name ?? "Direct Message";
-                const isOnline = item.otherUser ? onlineUserIds.has(item.otherUser.id) : false;
-                const hasUnread = !isActive && (item.unreadCount ?? 0) > 0;
-                const hasMentions = !isActive && (item.mentionCount ?? 0) > 0;
-                if (folded.dms && !isActive && !hasUnread && !hasMentions) return null;
-
-                return (
-                  <button
-                    key={item.id}
-                    className={`${styles.dmItem} ${isActive ? styles.active : ""} ${hasUnread ? styles.hasUnread : ""} ${item.muted ? styles.dimmed : ""}`}
-                    onClick={() => selectChannel(item.id)}
-                  >
-                    <div className={styles.dmAvatarWrapper}>
-                      <Avatar small initials={initials(displayName)} src={item.otherUser?.image} online={isOnline} paused={item.type === "DM" && isPaused(statuses.get(item.otherUser?.id ?? ""))} />
-                    </div>
-                    <span className={styles.channelName}>{displayName}</span>
-                    {item.type === "DM" && <StatusEmoji userId={item.otherUser?.id} />}
-                    <div className={styles.channelBadges}>
-                      {huddleActive(huddle.rooms, item.id) && <Headphones size={12} className={styles.huddleLive} aria-label="Huddle in progress" />}
-                      {hasMentions && <span className={styles.mentionBadge}>@{item.mentionCount}</span>}
-                      {hasUnread && !hasMentions && <span className={styles.unreadBadge}>{item.unreadCount}</span>}
-                    </div>
-                  </button>
-                );
-              })}
+              {directMessages.map(item => dmRow(item, folded.dms))}
 
               {!folded.dms && (
                 <Link className={styles.addRow} href={`/w/${workspace.id}/settings?section=members`}>
@@ -984,6 +1000,14 @@ function ChannelView({
 }) {
   const [showSettings, setShowSettings] = useState(false);
   const isDirect = channel.type === "DM" || channel.type === "GROUP_DM";
+  async function toggleStar() {
+    try {
+      const result = await request<{ starred: boolean }>(`/api/channels/${channel.id}/star`, { method: "PUT", body: JSON.stringify({ starred: !channel.starred }) });
+      onChannelChanged({ ...channel, starred: result.starred });
+    } catch {
+      // The button keeps its state when the request fails.
+    }
+  }
   async function toggleMute() {
     try {
       const result = await request<{ muted: boolean }>(`/api/channels/${channel.id}/mute`, { method: "PUT", body: JSON.stringify({ muted: !channel.muted }) });
@@ -1085,6 +1109,15 @@ function ChannelView({
           </div>
 
           <div className={styles.channelHeaderRight}>
+            <button
+              className={`${styles.iconBtn} ${channel.starred ? styles.active : ""}`}
+              aria-pressed={Boolean(channel.starred)}
+              aria-label={channel.starred ? "Remove from Starred" : "Add to Starred"}
+              title={channel.starred ? "Starred: listed first in your sidebar. Click to remove." : "Star: list this first in your sidebar"}
+              onClick={toggleStar}
+            >
+              <Star size={16} fill={channel.starred ? "currentColor" : "none"} />
+            </button>
             <button
               className={`${styles.iconBtn} ${channel.muted ? styles.active : ""}`}
               aria-pressed={Boolean(channel.muted)}
