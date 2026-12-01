@@ -10,6 +10,7 @@ datasource db {
 enum WorkspaceRole {
   ADMIN
   MEMBER
+  GUEST
 }
 
 enum ProjectLevel {
@@ -264,6 +265,8 @@ model Invite {
   email       String
   role        WorkspaceRole @default(MEMBER)
   tokenHash   String        @unique
+  // A guest invite (role GUEST) joins only these channels.
+  channelIds  String[]      @default([])
   status      InviteStatus  @default(PENDING)
   expiresAt   DateTime
   invitedById String
