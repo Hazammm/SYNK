@@ -5,9 +5,10 @@ const messages: Record<string, string> = {
   CredentialsSignin: "Invalid email or password",
   OAuthAccountNotLinked: "That account is already connected to a different Synk user. Sign in as that user to use it.",
   AccessDenied: "Sign-in was cancelled or is not allowed for this account.",
-  // NextAuth uses Callback when the provider returns error=access_denied (user cancel / blocked browser).
-  Callback: "Sign-in was cancelled or is not allowed for this account.",
-  OAuthCallback: "That sign-in method could not complete. Try again in Chrome or Edge if this browser is embedded.",
+  // NextAuth sends OAuthCallback when the provider returns an error (the person cancelled, or the provider refused),
+  // and Callback when Synk itself failed while finishing sign-in (for example the database was unavailable).
+  OAuthCallback: "Sign-in was cancelled or could not complete. Try again in Chrome or Edge if this browser is embedded.",
+  Callback: "Something went wrong while signing in. Please try again.",
   OAuthSignin: "Could not start that sign-in method. Please try again.",
   Configuration: "Sign-in is missing a required setting. Check the app configuration.",
   google_expired: "Your Google sign-in took too long. Please continue with Google again.",
