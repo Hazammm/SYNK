@@ -46,9 +46,9 @@ export function ProfileDetails({ account, onSaved }: { account: Account; onSaved
     filledTimezone.current = true;
     setForm(current => current.timezone ? current : { ...current, timezone });
     void request("/api/me", { method: "PATCH", body: JSON.stringify({ timezone }) })
-      .then(() => { onSaved(); router.refresh(); window.dispatchEvent(new Event(ACCOUNT_CHANGED)); })
+      .then(() => { onSaved(); window.dispatchEvent(new Event(ACCOUNT_CHANGED)); })
       .catch(() => { filledTimezone.current = false; });
-  }, [account.profile.timezone, onSaved, router]);
+  }, [account.profile.timezone, onSaved]);
   const save = (event: React.FormEvent) => {
     event.preventDefault();
     void details.run(async () => {
