@@ -10,7 +10,7 @@ import { applyTheme, THEMES, useTheme } from "@/lib/theme";
 import { messageOf, request } from "@/lib/client-http";
 import WorkspaceMembers from "@/features/workspaces/WorkspaceMembers";
 import WorkspaceAdmin from "@/features/workspaces/WorkspaceAdmin";
-import { DesktopNotifications, PauseSettings, PushNotifications, ProfileDetails, Section, StatusSettings, TwoFactor, useSaving } from "./PersonalSettings";
+import { CalendarStatus, DesktopNotifications, PauseSettings, PushNotifications, ProfileDetails, Section, StatusSettings, TwoFactor, useSaving } from "./PersonalSettings";
 import { SETTINGS_SECTIONS, type Account, type NotificationPreferences, type SettingsSection } from "@/lib/account-types";
 import styles from "./Settings.module.css";
 import { forgetOfflineData } from "@/features/chat/outbox";
@@ -73,7 +73,7 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
         {!account && !error && <SkeletonList label="Loading your settings…" rows={2} height={160} />}
         {account && <>
           {section === "profile" && <ProfileDetails account={account} onSaved={reload} />}
-          {section === "status" && <StatusSettings account={account} onSaved={reload} />}
+          {section === "status" && <><StatusSettings account={account} onSaved={reload} /><CalendarStatus /></>}
           {section === "notifications" && <><Notifications account={account} onSaved={reload} /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><QuietHours account={account} onSaved={reload} /><DesktopNotifications /><PushNotifications /></>}
           {section === "appearance" && <Appearance />}
           {section === "security" && <><Security account={account} onChanged={reload} /><TwoFactor account={account} onChanged={reload} /></>}

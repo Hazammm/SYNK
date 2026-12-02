@@ -49,6 +49,9 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `MAX_UPLOAD_MB` | No | Largest file a person can upload, 1 to 100 MB. Defaults to 25. |
 | `MISSED_EMAIL_MINUTES` | No | How long a mention or direct message stays unread before it is emailed. Defaults to 10. Needs email delivery. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | No | Turn on web push (Settings, Notifications, **Push notifications**). Generate them with `npx web-push generate-vapid-keys`. `VAPID_SUBJECT` is a `mailto:` contact for the push services. Hidden when unset. |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | No | Single sign-on with an OpenID Connect provider (Okta, Microsoft Entra ID, Auth0, Keycloak). Register `<NEXTAUTH_URL>/api/auth/callback/oidc` as its callback. `OIDC_NAME` labels the sign-in button. |
+| `DROPBOX_APP_KEY`, `ONEDRIVE_CLIENT_ID` | No | Show **Share from Dropbox** and **Share from OneDrive** in the composer. Both are public app identifiers. |
+| `INBOUND_EMAIL_DOMAIN` with `MAILGUN_WEBHOOK_SIGNING_KEY` or `POSTMARK_INBOUND_SECRET` | No | Email into a channel. Route the domain's mail to `/api/inbound/email/mailgun` (signed) or to `https://synk:<secret>@<host>/api/inbound/email/postmark`. |
 | `TEST_DATABASE_URL` | For integration and e2e tests | A disposable, migrated test database. The tests refuse to run without it. |
 | `MAILTRAP_API_TOKEN` | Production (or the SMTP set) | Mailtrap Email Sending API token. Takes precedence over SMTP. |
 | `MAIL_FROM` | With either email mode | Sender address, verified in Mailtrap. |

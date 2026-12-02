@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Button, Input } from "@/components/Primitives";
 import { initialsOf } from "@/components/ProfileMenu";
@@ -251,6 +252,37 @@ export function PushNotifications() {
     <div className={styles.actions}>
       {subscription ? <Button disabled={busy} onClick={turnOff}>Turn off on this device</Button> : <Button variant="primary" disabled={busy} onClick={turnOn}>Turn on for this device</Button>}
       <span className={styles.hint}>{subscription ? "On for this device." : "Off for this device."}</span>
+    </div>
+    {feedback}
+  </Section>;
+}
+
+// "In a meeting" from Google Calendar. Hidden when Google sign-in is not configured.
+export function CalendarStatus() {
+  const [setting, setSetting] = useState<{ available: boolean; enabled: boolean; connected: boolean } | null>(null);
+  const { busy, run, feedback } = useSaving();
+  const save = (enabled: boolean) => run(async () => {
+    setSetting(await request<{ available: boolean; enabled: boolean; connected: boolean }>("/api/me/calendar", { method: "PUT", body: JSON.stringify({ enabled }) }));
+    return enabled ? "Your status will show when you're in a meeting." : "Calendar status is off.";
+  });
+  useEffect(() => {
+    request<{ available: boolean; enabled: boolean; connected: boolean }>("/api/me/calendar").then(result => {
+      setSetting(result);
+      // Back from Google's consent screen: finish turning it on.
+      if (result.connected && !result.enabled && new URLSearchParams(window.location.search).get("calendar") === "connected") void save(true);
+    }).catch(() => undefined);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!setting?.available) return null;
+  const connect = () => void signIn("google", { callbackUrl: `${window.location.pathname}?section=status&calendar=connected` }, {
+    scope: "openid email profile https://www.googleapis.com/auth/calendar.readonly", access_type: "offline", prompt: "consent", include_granted_scopes: "true",
+  });
+  return <Section title="Google Calendar" description="While an event is on your Google Calendar, your status shows “In a meeting” until it ends. A status you set yourself is never replaced.">
+    <div className={styles.actions}>
+      {setting.enabled ? <Button disabled={busy} onClick={() => void save(false)}>Turn off</Button>
+        : setting.connected ? <Button variant="primary" disabled={busy} onClick={() => void save(true)}>Turn on</Button>
+        : <Button variant="primary" onClick={connect}>Connect Google Calendar</Button>}
+      <span className={styles.hint}>{setting.enabled ? "On." : "Off."}</span>
     </div>
     {feedback}
   </Section>;
