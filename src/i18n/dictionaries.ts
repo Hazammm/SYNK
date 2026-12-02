@@ -14,7 +14,7 @@ const en = {
   },
   topbar: { search: "Search {workspace}", askAi: "Ask Synk AI" },
   settings: {
-    title: "Settings",
+    title: "Settings", subtitle: "Manage your account, how Synk looks, and the workspaces you belong to.",
     sections: {
       profile: "Profile", status: "Status", notifications: "Notifications", appearance: "Appearance", security: "Password and security",
       workspaces: "Workspaces", members: "Members", admin: "Workspace admin", assistant: "AI assistant",
@@ -43,7 +43,7 @@ const ur: Dictionary = {
   },
   topbar: { search: "{workspace} میں تلاش کریں", askAi: "Synk AI سے پوچھیں" },
   settings: {
-    title: "ترتیبات",
+    title: "ترتیبات", subtitle: "اپنا اکاؤنٹ، Synk کی شکل، اور اپنی ورک اسپیسز کا انتظام کریں۔",
     sections: {
       profile: "پروفائل", status: "اسٹیٹس", notifications: "اطلاعات", appearance: "ظاہری شکل", security: "پاس ورڈ اور حفاظت",
       workspaces: "ورک اسپیسز", members: "اراکین", admin: "ورک اسپیس ایڈمن", assistant: "AI معاون",
