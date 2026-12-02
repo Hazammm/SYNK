@@ -15,6 +15,8 @@ import QuickSwitcher from "./QuickSwitcher";
 import { LogoMark } from "./Logo";
 import ProfileMenu, { SettingsLink } from "./ProfileMenu";
 import styles from "./Synk.module.css";
+import { useI18n } from "@/i18n/I18nProvider";
+import { format } from "@/i18n/dictionaries";
 
 // One button that flips between the light and dark themes.
 export function ThemeToggle({ className = "" }: { className?: string }) {
@@ -45,6 +47,7 @@ export default function SynkShell({
   role?: "ADMIN" | "MEMBER" | "GUEST";
   workspaces?: Array<{ id: string; name: string; role: "ADMIN" | "MEMBER" | "GUEST" }>;
 }) {
+  const { t } = useI18n();
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [popover, setPopover] = useState<Popover>(null);
@@ -92,23 +95,23 @@ export default function SynkShell({
   const unreadLabel = unread > 99 ? "99+" : String(unread);
   const alertsActive = pathname.endsWith("/alerts");
   const tabs = [
-    { label: "Home", href: `${base}/chat`, icon: MessageCircle, active: pathname.includes("/chat") },
-    { label: "Activity", href: `${base}/alerts`, icon: Bell, active: alertsActive, badge: unread },
-    { label: "Board", href: `${base}/board`, icon: KanbanSquare, active: pathname.includes("/board") || pathname.includes("/tickets/") },
-    { label: "Docs", href: `${base}/docs`, icon: FileText, active: pathname.endsWith("/docs") },
-    { label: "Time", href: `${base}/time`, icon: Clock3, active: pathname.endsWith("/time") },
+    { label: t.nav.home, href: `${base}/chat`, icon: MessageCircle, active: pathname.includes("/chat") },
+    { label: t.nav.activity, href: `${base}/alerts`, icon: Bell, active: alertsActive, badge: unread },
+    { label: t.nav.board, href: `${base}/board`, icon: KanbanSquare, active: pathname.includes("/board") || pathname.includes("/tickets/") },
+    { label: t.nav.docs, href: `${base}/docs`, icon: FileText, active: pathname.endsWith("/docs") },
+    { label: t.nav.time, href: `${base}/time`, icon: Clock3, active: pathname.endsWith("/time") },
   ];
   const more = [
-    { label: "Overview", href: `${base}/overview`, icon: LayoutDashboard, active: pathname.endsWith("/overview") },
-    { label: "People", href: `${base}/people`, icon: Users, active: pathname.endsWith("/people") },
-    { label: "Apps", href: `${base}/apps`, icon: Webhook, active: pathname.endsWith("/apps") },
-    { label: "Settings", href: `${base}/settings`, icon: Settings, active: pathname.endsWith("/settings") },
+    { label: t.nav.overview, href: `${base}/overview`, icon: LayoutDashboard, active: pathname.endsWith("/overview") },
+    { label: t.nav.people, href: `${base}/people`, icon: Users, active: pathname.endsWith("/people") },
+    { label: t.nav.apps, href: `${base}/apps`, icon: Webhook, active: pathname.endsWith("/apps") },
+    { label: t.nav.settings, href: `${base}/settings`, icon: Settings, active: pathname.endsWith("/settings") },
   ];
   const create = [
-    { label: "Message", hint: "Start a conversation", href: `${base}/people`, icon: MessageSquarePlus },
-    { label: "Channel", hint: "Start a group conversation", href: `${base}/chat?newChannel=1`, icon: Hash },
-    { label: "Ticket", hint: "Track a piece of work", href: `${base}/board`, icon: Ticket },
-    { label: "Page", hint: "Write it down in Docs", href: `${base}/docs`, icon: SquarePen },
+    { label: t.create.message, hint: t.create.messageHint, href: `${base}/people`, icon: MessageSquarePlus },
+    { label: t.create.channel, hint: t.create.channelHint, href: `${base}/chat?newChannel=1`, icon: Hash },
+    { label: t.create.ticket, hint: t.create.ticketHint, href: `${base}/board`, icon: Ticket },
+    { label: t.create.page, hint: t.create.pageHint, href: `${base}/docs`, icon: SquarePen },
   ];
   const moreActive = more.some(item => item.active);
   const flush = pathname.endsWith("/chat") || pathname.includes("/chat/") || pathname.endsWith("/docs");
@@ -158,7 +161,7 @@ export default function SynkShell({
           <div className={styles.railSlot} data-rail-popover>
             <button type="button" className={styles.railTab} aria-haspopup="menu" aria-expanded={popover === "more"} data-active={moreActive || undefined} onClick={() => toggle("more")} title="More">
               <span className={styles.railIcon}><MoreHorizontal size={19} aria-hidden="true" /></span>
-              <span className={styles.railLabel}>More</span>
+              <span className={styles.railLabel}>{t.nav.more}</span>
             </button>
             {popover === "more" && (
               <div className={styles.menu} role="menu" aria-label="More">
@@ -204,7 +207,7 @@ export default function SynkShell({
           {workspaceId
             ? <form role="search" action={`${base}/search`} className={styles.search}>
                 <Search size={15} aria-hidden="true" />
-                <input type="search" name="q" required minLength={2} maxLength={200} aria-label="Search Synk" placeholder={`Search ${displayName}`} />
+                <input type="search" name="q" required minLength={2} maxLength={200} aria-label="Search Synk" placeholder={format(t.topbar.search, { workspace: displayName })} />
                 <button type="button" className={styles.kbdButton} onClick={() => setQuickOpen(true)} aria-label="Open the quick switcher" title="Jump to a page, channel or person"><kbd>Ctrl K</kbd></button>
               </form>
             : <span className={styles.searchSpacer} />}
