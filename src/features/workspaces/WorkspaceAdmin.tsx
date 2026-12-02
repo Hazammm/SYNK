@@ -95,6 +95,7 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
     </Section>
     <Retention settings={settings} onSave={(body, done) => save(body, done, retention)} saving={retention} />
     <MessageSearch workspaceId={workspaceId} />
+    <ScimProvisioning workspaceId={workspaceId} />
     <AuditLog workspaceId={workspaceId} />
   </>;
 }
@@ -108,6 +109,7 @@ const AUDIT_LABELS: Record<string, string> = {
   "repository.linked": "Linked a repository", "repository.unlinked": "Unlinked a repository", "repository.updates": "Changed repository updates",
   "app.created": "Added an app", "app.deleted": "Removed an app",
   "messages.searched": "Searched all messages",
+  "member.provisioned": "Added a member through SCIM",
 };
 
 // Who changed what in this workspace's administration, newest first.
@@ -179,6 +181,32 @@ function Retention({ settings, onSave, saving }: { settings: Settings; onSave: (
       <span><strong>Legal hold</strong><small>Keeps every message, whatever the retention setting, until it is turned off.</small></span>
       <input type="checkbox" role="switch" checked={settings.legalHold} disabled={saving.busy} onChange={event => onSave({ legalHold: event.target.checked }, event.target.checked ? "Legal hold is on. Nothing will be deleted." : "Legal hold is off.")} />
     </label>
+    {saving.feedback}
+  </Section>;
+}
+
+// SCIM: lets an identity provider (Okta, Microsoft Entra ID) add and remove members automatically.
+function ScimProvisioning({ workspaceId }: { workspaceId: string }) {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [token, setToken] = useState("");
+  const saving = useSaving();
+  useEffect(() => { request<{ enabled: boolean }>(`/api/workspaces/${workspaceId}/scim`).then(result => setEnabled(result.enabled)).catch(() => undefined); }, [workspaceId]);
+  const create = () => void saving.run(async () => {
+    setToken((await request<{ token: string }>(`/api/workspaces/${workspaceId}/scim`, { method: "POST", body: "{}" })).token); setEnabled(true);
+    return "Copy the token now. It will not be shown again.";
+  });
+  const revoke = () => void saving.run(async () => {
+    await request(`/api/workspaces/${workspaceId}/scim`, { method: "DELETE" }); setEnabled(false); setToken("");
+    return "SCIM provisioning is off.";
+  });
+  if (enabled === null) return null;
+  return <Section title="SCIM provisioning" description="Let your identity provider add, update and remove members. In it, set the SCIM base URL to this site's address followed by /api/scim/v2 and use a bearer token from here.">
+    {token && <p><code>{token}</code></p>}
+    <div className={styles.actions}>
+      <Button variant="primary" disabled={saving.busy} onClick={create}>{enabled ? "Make a new token" : "Turn on SCIM"}</Button>
+      {enabled && <Button disabled={saving.busy} onClick={revoke}>Turn off</Button>}
+      <span className={styles.hint}>{enabled ? "On. A new token replaces the old one." : "Off."}</span>
+    </div>
     {saving.feedback}
   </Section>;
 }
