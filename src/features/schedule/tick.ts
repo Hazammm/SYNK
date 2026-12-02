@@ -2,15 +2,17 @@ import { deliverDueScheduled } from "./service";
 import { deliverDueReminders } from "../reminders/service";
 import { emailMissedAlerts } from "../notifications/service";
 import { applyRetention } from "../workspaces/admin";
+import { syncCalendarStatuses } from "../account/calendar";
 
 export async function processDueJobs(now = new Date()) {
-  const [scheduled, reminders, missed, retention] = await Promise.all([
+  const [scheduled, reminders, missed, retention, calendar] = await Promise.all([
     deliverDueScheduled(now),
     deliverDueReminders(now),
     emailMissedAlerts(now),
     applyRetention(now),
+    syncCalendarStatuses(now),
   ]);
-  return { scheduled: scheduled.delivered, reminders: reminders.fired, missedEmails: missed.emailed, retentionDeleted: retention.deleted };
+  return { scheduled: scheduled.delivered, reminders: reminders.fired, missedEmails: missed.emailed, retentionDeleted: retention.deleted, calendarStatuses: calendar.updated };
 }
 
 export function startScheduler(intervalMs = 15_000) {
