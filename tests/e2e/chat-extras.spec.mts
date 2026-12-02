@@ -52,8 +52,8 @@ test("forward a message, keep a draft, star a channel and use slash commands", a
   await expect(log.getByText("Forwarded from #general")).toBeVisible();
 
   // Star it: it moves to the Starred section.
-  // Scoped to #random's own header: the hidden #general page has the same buttons.
-  const header = page.locator("header").filter({ has: page.getByRole("heading", { name: `random-${nonce}` }) });
+  // Scoped to #random's own visible header: opening a channel briefly leaves a hidden copy of the page behind.
+  const header = shown(page.locator("header").filter({ has: page.getByRole("heading", { name: `random-${nonce}` }) }));
   await header.getByRole("button", { name: "Add to Starred" }).click();
   await expect(header.getByRole("button", { name: "Remove from Starred" })).toBeVisible();
   await expect(shown(page.getByRole("button", { name: "Starred", exact: true })).first()).toBeVisible(); // the section heading
