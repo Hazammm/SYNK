@@ -108,6 +108,11 @@ Each is hidden until its settings are present (see [setup](setup.md)); the **App
 * **Dropbox and OneDrive**: **+** in a message, then **Share from Dropbox** or **Share from OneDrive**, puts links to the chosen files in the message.
 * **Google Calendar**: Settings, Status, **Connect Google Calendar**. While an event is on, the status reads "In a meeting" until it ends; a status you set yourself is never replaced.
 
+## Languages and apps
+
+* **Urdu**: Settings, Appearance, **Language**. Menus, navigation and settings switch to Urdu and the layout reads right to left. Messages are shown as written, and text not yet translated stays in English.
+* **Desktop and phone apps**: `apps/desktop` (Tauri, Windows, macOS and Linux) and `apps/mobile` (Capacitor, Android and iOS) open your Synk server in their own window. See [apps/README.md](../apps/README.md). They are not published to app stores.
+
 ## Pages in channels
 
 The **Pages** button in a channel's header opens a panel of project pages pinned to that conversation. Anyone in the channel who can open a page can pin it; each person only sees pages whose project they can open.
@@ -128,4 +133,4 @@ A workspace admin can choose a channel for each linked repository (**Board**, **
 | Large calls | Huddles connect everyone directly (peer to peer), which suits small groups of about 4. Bigger calls, and people behind strict firewalls, need a media server (SFU) and TURN hosting. |
 | Paid plans | Need a payment provider and pricing decisions. |
 | SAML single sign-on | OpenID Connect covers the same identity providers; SAML needs a separate XML signing stack. |
-| Native mobile and desktop apps, translations | Separate products; the web app is responsive. |
+| App store releases | The desktop and phone wrappers build locally; publishing needs store accounts and signing. |
