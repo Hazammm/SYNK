@@ -933,3 +933,15 @@ test("single sign-on is off until its keys are set, then maps the identity provi
     for (const key of ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_NAME"]) if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
   }
 });
+
+test("every language has the same words as English, and Urdu reads right to left", async () => {
+  const { dictionaries, directionOf, format, isLocale } = await import("../src/i18n/dictionaries");
+  const keys = (value: unknown, prefix = ""): string[] => typeof value === "object" && value
+    ? Object.entries(value).flatMap(([key, child]) => keys(child, `${prefix}${key}.`)) : [prefix];
+  assert.deepEqual(keys(dictionaries.ur).sort(), keys(dictionaries.en).sort());
+  assert.ok(keys(dictionaries.ur).every(key => key.split(".").filter(Boolean).reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], dictionaries.ur) !== ""));
+  assert.equal(directionOf("ur"), "rtl");
+  assert.equal(directionOf("en"), "ltr");
+  assert.equal(format(dictionaries.ur.topbar.search, { workspace: "Acme" }), "Acme میں تلاش کریں");
+  assert.equal(isLocale("fr"), false);
+});
