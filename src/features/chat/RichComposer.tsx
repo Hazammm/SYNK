@@ -38,6 +38,7 @@ import { CHANNEL_UPDATED, STATUS_CHANGED } from "@/lib/events";
 import { findInvitee, parseSlashCommand, type SlashCommand } from "./slash";
 import { CustomEmojiImg } from "./CustomEmoji";
 import { flushOutbox, isOffline, queueMessage } from "./outbox";
+import { pickFromDropbox, pickFromOneDrive, safeLinks, type PickedFile } from "./cloud-pickers";
 import styles from "./Chat.module.css";
 
 const QUICK_EMOJIS = ["👍", "❤️", "😂", "🎉", "🚀", "👀", "🔥", "✨", "🙌", "💯"];
@@ -100,6 +101,10 @@ export function RichComposer({
   const [pollQuestion, setPollQuestion] = useState("");
   const [pollOptions, setPollOptions] = useState("Yes\nNo");
   const [pollMulti, setPollMulti] = useState(false);
+  const [pickers, setPickers] = useState<{ dropboxAppKey: string | null; oneDriveClientId: string | null }>({ dropboxAppKey: null, oneDriveClientId: null });
+  useEffect(() => {
+    request<{ dropboxAppKey: string | null; oneDriveClientId: string | null }>("/api/integrations/pickers").then(setPickers).catch(() => undefined);
+  }, []);
   useEffect(() => {
     request<{ emoji: Array<{ shortcode: string; reaction: string; url: string }> }>(`/api/workspaces/${workspaceId}/emoji`)
       .then(result => setCustomEmoji(result.emoji)).catch(() => undefined);
@@ -308,6 +313,18 @@ export function RichComposer({
       editor.chain().focus().insertContent(`${label} `).run();
     }
     setShowMentionMenu(false);
+  }
+
+  // Puts links to the files picked in Dropbox or OneDrive into the message.
+  async function shareFrom(pick: () => Promise<PickedFile[]>) {
+    try {
+      const files = safeLinks(await pick());
+      if (!editor || !files.length) return;
+      editor.chain().focus().insertContent(files.flatMap(file => [{ type: "text", text: file.name, marks: [{ type: "link", attrs: { href: file.url } }] }, { type: "text", text: " " }])).run();
+      setEmpty(false);
+    } catch (cause) {
+      setError(messageOf(cause));
+    }
   }
 
   function handleToggleLink() {
@@ -838,6 +855,14 @@ export function RichComposer({
                     <Cloud size={15} />
                     Upload from Drive
                   </button>
+                  {pickers.dropboxAppKey && <button type="button" role="menuitem" onClick={() => { setShowAttachMenu(false); void shareFrom(() => pickFromDropbox(pickers.dropboxAppKey!)); }}>
+                    <Cloud size={15} />
+                    Share from Dropbox
+                  </button>}
+                  {pickers.oneDriveClientId && <button type="button" role="menuitem" onClick={() => { setShowAttachMenu(false); void shareFrom(() => pickFromOneDrive(pickers.oneDriveClientId!)); }}>
+                    <Cloud size={15} />
+                    Share from OneDrive
+                  </button>}
                   <button
                     type="button"
                     role="menuitem"
