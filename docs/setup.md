@@ -48,6 +48,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `HOSTNAME_BIND` | No | Address to listen on. Default `0.0.0.0`. Read by `server.ts`. |
 | `MAX_UPLOAD_MB` | No | Largest file a person can upload, 1 to 100 MB. Defaults to 25. |
 | `MISSED_EMAIL_MINUTES` | No | How long a mention or direct message stays unread before it is emailed. Defaults to 10. Needs email delivery. |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | No | Turn on web push (Settings, Notifications, **Push notifications**). Generate them with `npx web-push generate-vapid-keys`. `VAPID_SUBJECT` is a `mailto:` contact for the push services. Hidden when unset. |
 | `TEST_DATABASE_URL` | For integration and e2e tests | A disposable, migrated test database. The tests refuse to run without it. |
 | `MAILTRAP_API_TOKEN` | Production (or the SMTP set) | Mailtrap Email Sending API token. Takes precedence over SMTP. |
 | `MAIL_FROM` | With either email mode | Sender address, verified in Mailtrap. |

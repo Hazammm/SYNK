@@ -10,6 +10,7 @@ datasource db {
 enum WorkspaceRole {
   ADMIN
   MEMBER
+  GUEST
 }
 
 enum ProjectLevel {
@@ -107,6 +108,7 @@ model User {
   outgoingWebhooks         OutgoingWebhook[]
   workflowRules            WorkflowRule[]
   auditEntries             AuditLog[]
+  pushSubscriptions PushSubscription[]
 }
 
 enum TicketPriority {
@@ -264,6 +266,8 @@ model Invite {
   email       String
   role        WorkspaceRole @default(MEMBER)
   tokenHash   String        @unique
+  // A guest invite (role GUEST) joins only these channels.
+  channelIds  String[]      @default([])
   status      InviteStatus  @default(PENDING)
   expiresAt   DateTime
   invitedById String
@@ -952,6 +956,19 @@ model ChannelDoc {
   doc        Doc      @relation(fields: [docId], references: [id], onDelete: Cascade)
 
   @@id([channelId, docId])
+}
+
+// A browser that asked for push notifications (web push). Removed when the push service says it has expired.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 // A token for Synk's public API (/api/v1). Only its hash is stored; the token is shown once, when created.

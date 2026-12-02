@@ -68,6 +68,7 @@ Sign-up asks "What will you use Synk for?" (optional).
 
 **Workspace admin** (Settings, admins only) has:
 
+* **Guests**: an admin can invite someone as a guest in one channel (Members, **Invite as**). Guests see and join only the channels they were added to, have no project access unless given it, and cannot browse or create channels or invite people.
 * **Rename**: changes the workspace name.
 * **Who can invite**: lets every member invite people, not only admins.
 * **Usage**: members, active members, messages in the last 7 and 30 days, tickets created and completed, and messages per day for two weeks.
@@ -84,7 +85,9 @@ Sign-up asks "What will you use Synk for?" (optional).
 ## Clips and the app
 
 * **Clips**: in a message, **+** then **Record an audio clip** or **Record a video clip**. Recording stops at two minutes, or when you press **Stop and attach**; the clip is sent like any file and plays inside the message. Audio and video attachments play in place.
-* **Install Synk**: Synk has a web app manifest and a service worker, so Chrome and Edge offer **Install**, and iOS offers **Add to Home Screen**. It opens in its own window. Pages and data still come from the server; nothing is cached for offline use yet.
+* **Install Synk**: Synk has a web app manifest and a service worker, so Chrome and Edge offer **Install**, and iOS offers **Add to Home Screen**. It opens in its own window.
+* **Offline**: a channel you have opened keeps its last loaded messages when the connection drops, and messages you send wait in an outbox and go out when you are back online (each once, even if the first try reached the server). Other pages show an offline notice. Signing out clears both.
+* **Push notifications**: with VAPID keys set, Settings, Notifications, **Push notifications** sends mentions, direct messages and ticket alerts to that device even when Synk is closed. Paused alerts and quiet hours apply, and nothing pops up while a Synk tab is on screen.
 * **Apps** lists the built-in integrations (incoming webhooks, GitHub, Bitbucket, Google Drive, Synk AI, email, the installable app), whether this server has them set up, and where to find each one.
 
 ## API, outgoing webhooks and workflows

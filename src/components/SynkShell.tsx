@@ -42,8 +42,8 @@ export default function SynkShell({
   userName: string;
   workspaceId?: string;
   workspaceName?: string;
-  role?: "ADMIN" | "MEMBER";
-  workspaces?: Array<{ id: string; name: string; role: "ADMIN" | "MEMBER" }>;
+  role?: "ADMIN" | "MEMBER" | "GUEST";
+  workspaces?: Array<{ id: string; name: string; role: "ADMIN" | "MEMBER" | "GUEST" }>;
 }) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -124,12 +124,12 @@ export default function SynkShell({
         <button type="button" className={`${styles.iconButton} ${styles.drawerClose}`} onClick={() => setDrawerOpen(false)} aria-label="Close menu"><X size={18} aria-hidden="true" /></button>
 
         <div className={styles.railSlot} data-rail-popover>
-          <button className={styles.workspaceTile} type="button" aria-haspopup="menu" aria-expanded={popover === "workspace"} onClick={() => toggle("workspace")} title={`${displayName} (${role === "ADMIN" ? "admin" : "member"})`}>
+          <button className={styles.workspaceTile} type="button" aria-haspopup="menu" aria-expanded={popover === "workspace"} onClick={() => toggle("workspace")} title={`${displayName} (${role === "ADMIN" ? "admin" : role === "GUEST" ? "guest" : "member"})`}>
             {displayGlyph}
           </button>
           {popover === "workspace" && (
             <div className={styles.menu} role="menu" aria-label="Switch workspace">
-              <div className={styles.menuHeader}><span className={styles.glyph}>{displayGlyph}</span><span><strong>{displayName}</strong><small>{role === "ADMIN" ? "Admin" : "Member"}</small></span></div>
+              <div className={styles.menuHeader}><span className={styles.glyph}>{displayGlyph}</span><span><strong>{displayName}</strong><small>{role === "ADMIN" ? "Admin" : role === "GUEST" ? "Guest" : "Member"}</small></span></div>
               <div className={styles.menuDivider} />
               <span className={styles.menuLabel}>Workspaces</span>
               {workspaces.map(ws => (

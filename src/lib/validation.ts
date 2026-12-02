@@ -39,6 +39,8 @@ export const createWorkspaceGoogleSchema = z.object({
 }).strict();
 export const inviteEmailsSchema = z.object({
   emails: inviteEmailListSchema.refine(emails => emails.length > 0, "Add at least one teammate email."),
+  // When set, the people join as guests who can only use these channels.
+  guestChannelIds: z.array(z.string().min(1).max(64)).min(1).max(20).optional(),
 }).strict();
 export const acceptInviteSchema = z.object({
   name: z.string().trim().min(1).max(80),
