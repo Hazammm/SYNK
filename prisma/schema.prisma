@@ -224,6 +224,9 @@ model Workspace {
   messageRetentionDays Int?
   // While on, nothing is deleted by retention, so messages can be kept for an investigation.
   legalHold            Boolean            @default(false)
+  // SCIM provisioning: the hash of the identity provider's bearer token, and the admin who made it.
+  scimTokenHash        String?            @unique
+  scimTokenById        String?
   createdById          String
   createdAt            DateTime           @default(now())
   createdBy            User               @relation("WorkspaceCreator", fields: [createdById], references: [id], onDelete: Restrict)
