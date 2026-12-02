@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { cursorRefGuardScript, themeScript } from "@/lib/theme";
+import { cursorRefGuardScript, localeScript, themeScript } from "@/lib/theme";
 import ServiceWorker from "@/components/ServiceWorker";
 import "./globals.css";
 
@@ -26,6 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" data-theme="light" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: localeScript }} />
         {process.env.NODE_ENV === "development" ? <script dangerouslySetInnerHTML={{ __html: cursorRefGuardScript }} /> : null}
         {children}
         <ServiceWorker />
