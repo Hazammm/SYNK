@@ -98,6 +98,16 @@ Workspace admins manage these on the **Apps** page.
 * **Outgoing webhooks**: each new message in a public channel is sent as JSON to an https address. The body is signed (`X-Synk-Signature: sha256=<HMAC-SHA256 of the body>`), and private network addresses are refused.
 * **Workflow rules**: when a message in a channel contains a word, post a message in another channel (`{author}` and `{text}` are filled in) or create a ticket on a board. Rules run as the admin who made them. Posts by apps and workflows never set off rules or outgoing webhooks, so rules cannot loop.
 
+## Integrations and identity
+
+Each is hidden until its settings are present (see [setup](setup.md)); the **Apps** page shows which are ready.
+
+* **Single sign-on**: any OpenID Connect provider adds a **Continue with** button on the sign-in page. Only addresses the provider has verified are accepted, and an existing Synk account with the same address signs in.
+* **SCIM**: in Workspace admin, **Turn on SCIM** makes a bearer token for the identity provider, which then adds, renames, deactivates and removes members at `/api/scim/v2/Users`. Changes are made, and audited, as the admin who made the token.
+* **Email into a channel**: in channel settings, **Get address** gives the channel an address. Emails sent to it are posted there (subject, sender and text), labelled "via Email". A retried delivery posts once.
+* **Dropbox and OneDrive**: **+** in a message, then **Share from Dropbox** or **Share from OneDrive**, puts links to the chosen files in the message.
+* **Google Calendar**: Settings, Status, **Connect Google Calendar**. While an event is on, the status reads "In a meeting" until it ends; a status you set yourself is never replaced.
+
 ## Pages in channels
 
 The **Pages** button in a channel's header opens a panel of project pages pinned to that conversation. Anyone in the channel who can open a page can pin it; each person only sees pages whose project they can open.
@@ -117,6 +127,5 @@ A workspace admin can choose a channel for each linked repository (**Board**, **
 |---|---|
 | Large calls | Huddles connect everyone directly (peer to peer), which suits small groups of about 4. Bigger calls, and people behind strict firewalls, need a media server (SFU) and TURN hosting. |
 | Paid plans | Need a payment provider and pricing decisions. |
-| Dropbox and OneDrive | Need developer app registrations. Google Drive is already connected. |
-| SSO/SCIM | Enterprise features that need an identity provider and compliance work. |
+| SAML single sign-on | OpenID Connect covers the same identity providers; SAML needs a separate XML signing stack. |
 | Native mobile and desktop apps, translations | Separate products; the web app is responsive. |
