@@ -38,6 +38,10 @@ import type { DirectoryPerson } from "@/lib/people-types";
 import { isPaused, type PersonStatus } from "@/lib/account-types";
 import { CHANNEL_UPDATED, STATUS_CHANGED } from "@/lib/events";
 import { ChannelDocsList, ChannelSettingsModal, DraftsList, MessageExtraActions, SavedList, ThreadsInbox } from "./ChatExtras";
+
+// Star and mute survive a channel-list response that was already in flight, including one
+// from the page Next mounts while the previous page is still on screen.
+const channelChoices = new Map<string, { starred?: boolean; muted?: boolean }>();
 import { TiptapRenderer } from "./TiptapRenderer";
 import { HuddleDock, HuddleHeaderButton, huddleActive, useHuddleSession, type HuddleSession } from "./HuddleBar";
 import PollCard from "./PollCard";
@@ -291,7 +295,17 @@ function WorkspaceChannels({
       signal: controller.signal,
     })
       .then(result => {
-        setChannels(result.channels);
+        // A star or mute can finish while this request is already in flight, including on the
+        // previous page Next keeps mounted during navigation. Prefer that newer choice.
+        setChannels(current => result.channels.map(incoming => {
+          const choice = channelChoices.get(incoming.id);
+          const existing = current.find(item => item.id === incoming.id);
+          return {
+            ...incoming,
+            starred: choice?.starred ?? existing?.starred ?? incoming.starred,
+            muted: choice?.muted ?? existing?.muted ?? incoming.muted,
+          };
+        }));
         setSelected(current => {
           if (initialChannelId && result.channels.some(item => item.id === initialChannelId)) {
             return initialChannelId;
@@ -417,12 +431,12 @@ function WorkspaceChannels({
   // /mute, /unmute and /leave in the composer update the sidebar without a reload.
   useEffect(() => {
     const updated = (event: Event) => {
-      const { channelId, muted, left } = (event as CustomEvent<{ channelId: string; muted?: boolean; left?: boolean }>).detail;
+      const { channelId, muted, starred, left } = (event as CustomEvent<{ channelId: string; muted?: boolean; starred?: boolean; left?: boolean }>).detail;
       if (left) {
         setChannels(current => current.filter(c => c.id !== channelId));
         router.push(`/w/${workspace.id}/chat`, { scroll: false });
-      } else if (muted !== undefined) {
-        setChannels(current => current.map(c => (c.id === channelId ? { ...c, muted } : c)));
+      } else if (muted !== undefined || starred !== undefined) {
+        setChannels(current => current.map(c => (c.id === channelId ? { ...c, ...(muted !== undefined ? { muted } : {}), ...(starred !== undefined ? { starred } : {}) } : c)));
       }
     };
     window.addEventListener(CHANNEL_UPDATED, updated);
@@ -1004,7 +1018,9 @@ function ChannelView({
   async function toggleStar() {
     try {
       const result = await request<{ starred: boolean }>(`/api/channels/${channel.id}/star`, { method: "PUT", body: JSON.stringify({ starred: !channel.starred }) });
+      channelChoices.set(channel.id, { ...channelChoices.get(channel.id), starred: result.starred });
       onChannelChanged({ ...channel, starred: result.starred });
+      window.dispatchEvent(new CustomEvent(CHANNEL_UPDATED, { detail: { channelId: channel.id, starred: result.starred } }));
     } catch {
       // The button keeps its state when the request fails.
     }
@@ -1012,7 +1028,9 @@ function ChannelView({
   async function toggleMute() {
     try {
       const result = await request<{ muted: boolean }>(`/api/channels/${channel.id}/mute`, { method: "PUT", body: JSON.stringify({ muted: !channel.muted }) });
+      channelChoices.set(channel.id, { ...channelChoices.get(channel.id), muted: result.muted });
       onChannelChanged({ ...channel, muted: result.muted });
+      window.dispatchEvent(new CustomEvent(CHANNEL_UPDATED, { detail: { channelId: channel.id, muted: result.muted } }));
     } catch {
       // The button keeps its state when the request fails.
     }
@@ -1111,6 +1129,7 @@ function ChannelView({
 
           <div className={styles.channelHeaderRight}>
             <button
+              type="button"
               className={`${styles.iconBtn} ${channel.starred ? styles.active : ""}`}
               aria-pressed={Boolean(channel.starred)}
               aria-label={channel.starred ? "Remove from Starred" : "Add to Starred"}
