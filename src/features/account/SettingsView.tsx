@@ -65,7 +65,7 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
   const reload = () => setRevision(value => value + 1);
 
   return <div className={styles.page}>
-    <header className={styles.header}><h1>{t.settings.title}</h1><p>Manage your account, how Synk looks, and the workspaces you belong to.</p></header>
+    <header className={styles.header}><h1>{t.settings.title}</h1><p>{t.settings.subtitle}</p></header>
     <div className={styles.layout}>
       <nav className={styles.nav} aria-label="Settings sections">
         {sections.map(id => { const { label, icon: Icon } = SECTIONS[id]; return <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => choose(id)}><Icon size={16} aria-hidden="true" /> {t.settings.sections[id] ?? label}</button>; })}
