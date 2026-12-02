@@ -11,7 +11,7 @@ export type BoardSummary = { id: string; name: string; columns: ColumnSummary[] 
 export type SprintSummary = { id: string; name: string; goal: string; startDate: string; endDate: string; state: SprintState; completedAt: string | null; carriedOver: number | null };
 export type ProjectMember = Person & { level: ProjectLevel };
 export type ProjectDetail = Omit<ProjectSummary, "level"> & { level: ProjectLevel; canManage: boolean; boards: BoardSummary[]; sprints: SprintSummary[]; members: ProjectMember[] };
-export type AccessEntry = Person & { email: string | null; role: "ADMIN" | "MEMBER"; level: ProjectLevel | null };
+export type AccessEntry = Person & { email: string | null; role: "ADMIN" | "MEMBER" | "GUEST"; level: ProjectLevel | null };
 
 export type TicketSummary = {
   id: string; key: string; projectId: string; boardId: string; columnId: string; sprintId: string | null;

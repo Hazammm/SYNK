@@ -11,6 +11,7 @@ import { ACCOUNT_CHANGED, STATUS_CHANGED } from "@/lib/events";
 import { clearTime } from "@/features/account/PersonalSettings";
 import { Avatar } from "./Primitives";
 import styles from "./ProfileMenu.module.css";
+import { forgetOfflineData } from "@/features/chat/outbox";
 
 export const initialsOf = (name: string | null | undefined) =>
   (name?.trim() || "Member").split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
@@ -216,7 +217,7 @@ export default function ProfileMenu({ userName, settingsHref = "/settings", comp
         <Link href={`${settingsHref}?section=profile`} onClick={() => setOpen(false)}><UserRound size={15} aria-hidden="true" /> Profile</Link>
         <Link href={settingsHref} onClick={() => setOpen(false)}><Settings size={15} aria-hidden="true" /> Preferences</Link>
       </nav>
-      <button type="button" className={styles.signOut} onClick={() => void signOut({ callbackUrl: "/login" })}><LogOut size={15} aria-hidden="true" /> Sign out</button>
+      <button type="button" className={styles.signOut} onClick={() => { forgetOfflineData(); void signOut({ callbackUrl: "/login" }); }}><LogOut size={15} aria-hidden="true" /> Sign out</button>
     </div>, document.body)}
   </div>;
 }

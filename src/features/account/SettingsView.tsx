@@ -10,9 +10,10 @@ import { applyTheme, THEMES, useTheme } from "@/lib/theme";
 import { messageOf, request } from "@/lib/client-http";
 import WorkspaceMembers from "@/features/workspaces/WorkspaceMembers";
 import WorkspaceAdmin from "@/features/workspaces/WorkspaceAdmin";
-import { DesktopNotifications, PauseSettings, ProfileDetails, Section, StatusSettings, TwoFactor, useSaving } from "./PersonalSettings";
+import { DesktopNotifications, PauseSettings, PushNotifications, ProfileDetails, Section, StatusSettings, TwoFactor, useSaving } from "./PersonalSettings";
 import { SETTINGS_SECTIONS, type Account, type NotificationPreferences, type SettingsSection } from "@/lib/account-types";
 import styles from "./Settings.module.css";
+import { forgetOfflineData } from "@/features/chat/outbox";
 
 const SECTIONS: Record<SettingsSection, { label: string; icon: typeof UserRound }> = {
   profile: { label: "Profile", icon: UserRound },
@@ -28,7 +29,7 @@ const SECTIONS: Record<SettingsSection, { label: string; icon: typeof UserRound 
 const sectionOf = (value?: string): SettingsSection => SETTINGS_SECTIONS.find(section => section === value?.toLowerCase()) ?? "profile";
 
 // The workspace in the URL, when settings are opened inside one; Members is only shown then.
-type CurrentWorkspace = { id: string; role: "ADMIN" | "MEMBER"; userId: string };
+type CurrentWorkspace = { id: string; role: "ADMIN" | "MEMBER" | "GUEST"; userId: string };
 
 export default function SettingsView({ initialSection, workspace, inviteDeliveryFailed = false, welcomeEmailFailed = false }: {
   initialSection?: string;
@@ -73,7 +74,7 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
         {account && <>
           {section === "profile" && <ProfileDetails account={account} onSaved={reload} />}
           {section === "status" && <StatusSettings account={account} onSaved={reload} />}
-          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><QuietHours account={account} onSaved={reload} /><DesktopNotifications /></>}
+          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><QuietHours account={account} onSaved={reload} /><DesktopNotifications /><PushNotifications /></>}
           {section === "appearance" && <Appearance />}
           {section === "security" && <><Security account={account} onChanged={reload} /><TwoFactor account={account} onChanged={reload} /></>}
           {section === "workspaces" && <Workspaces account={account} onChanged={reload} />}
@@ -210,7 +211,7 @@ function Security({ account, onChanged }: { account: Account; onChanged: () => v
       <p className={styles.sessions}><strong>{account.otherSessions}</strong> other {account.otherSessions === 1 ? "session" : "sessions"} besides this one.</p>
       <div className={styles.actions}>
         <Button disabled={sessions.busy || account.otherSessions === 0} onClick={signOutOthers}>Sign out of other sessions</Button>
-        <Button variant="quiet" onClick={() => void signOut({ callbackUrl: "/login" })}>Sign out here</Button>
+        <Button variant="quiet" onClick={() => { forgetOfflineData(); void signOut({ callbackUrl: "/login" }); }}>Sign out here</Button>
         {sessions.feedback}
       </div>
       <p className={styles.hint}>Forgot your password? Sign out and use <Link href="/forgot-password">Forgot password</Link> on the login page.</p>
@@ -233,7 +234,7 @@ function Workspaces({ account, onChanged }: { account: Account; onChanged: () =>
     {account.workspaces.length ? <ul className={styles.workspaces}>{account.workspaces.map(workspace => {
       const onlyAdmin = workspace.role === "ADMIN" && workspace.adminCount <= 1;
       return <li key={workspace.id}>
-        <span><strong>{workspace.name}</strong><small>{workspace.role === "ADMIN" ? "Admin" : "Member"} · {workspace.memberCount} {workspace.memberCount === 1 ? "member" : "members"}</small></span>
+        <span><strong>{workspace.name}</strong><small>{workspace.role === "ADMIN" ? "Admin" : workspace.role === "GUEST" ? "Guest" : "Member"} · {workspace.memberCount} {workspace.memberCount === 1 ? "member" : "members"}</small></span>
         <Link href={`/w/${workspace.id}/overview`}>Open</Link>
         <Button variant="quiet" disabled={busy || onlyAdmin} title={onlyAdmin ? "You are the only admin, so you can't leave yet." : undefined} onClick={() => leave(workspace)}>Leave</Button>
       </li>;

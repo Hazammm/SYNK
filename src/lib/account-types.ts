@@ -7,7 +7,7 @@ export type ProfileDetails = { title: string; phone: string; location: string; t
 export type PersonStatus = { text: string; emoji: string; expiresAt: string | null; away: boolean; pausedUntil: string | null };
 export const isPaused = (status: PersonStatus | undefined, now = Date.now()) =>
   Boolean(status?.pausedUntil && new Date(status.pausedUntil).getTime() > now);
-export type AccountWorkspace = { id: string; name: string; role: "ADMIN" | "MEMBER"; memberCount: number; adminCount: number };
+export type AccountWorkspace = { id: string; name: string; role: "ADMIN" | "MEMBER" | "GUEST"; memberCount: number; adminCount: number };
 export type Account = {
   id: string; name: string; email: string | null; createdAt: string;
   // False for accounts that only sign in with Google, GitHub or Bitbucket.
