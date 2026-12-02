@@ -45,13 +45,9 @@ export function ProfileDetails({ account, onSaved }: { account: Account; onSaved
     if (!timezone) return;
     filledTimezone.current = true;
     void request("/api/me", { method: "PATCH", body: JSON.stringify({ timezone }) })
-      .then(() => {
-        setForm(current => current.timezone ? current : { ...current, timezone });
-        onSaved();
-        window.dispatchEvent(new Event(ACCOUNT_CHANGED));
-      })
+      .then(() => { setForm(current => current.timezone ? current : { ...current, timezone }); })
       .catch(() => { filledTimezone.current = false; });
-  }, [account.profile.timezone, onSaved]);
+  }, [account.profile.timezone]);
   const save = (event: React.FormEvent) => {
     event.preventDefault();
     void details.run(async () => {
@@ -214,16 +210,25 @@ export function PauseSettings({ account, onSaved }: { account: Account; onSaved:
 }
 
 // Pop-ups from the browser when a new alert arrives and Synk is in the background. Kept per browser.
+// The first render matches the server. Browser permission is read after mount.
 export function DesktopNotifications() {
-  const supported = typeof window !== "undefined" && "Notification" in window;
-  const [permission, setPermission] = useState(supported ? Notification.permission : "denied");
-  const [enabled, setEnabled] = useState(supported && window.localStorage.getItem(DESKTOP_KEY) === "on");
+  const [permission, setPermission] = useState<NotificationPermission | "unsupported" | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    const supported = "Notification" in window;
+    const next = supported ? Notification.permission : "unsupported";
+    const on = supported && window.localStorage.getItem(DESKTOP_KEY) === "on";
+    const frame = requestAnimationFrame(() => { setPermission(next); setEnabled(on); });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const turnOn = async () => {
     const result = permission === "granted" ? "granted" : await Notification.requestPermission();
     setPermission(result);
     if (result === "granted") { window.localStorage.setItem(DESKTOP_KEY, "on"); setEnabled(true); new Notification("Synk notifications are on", { body: "You'll see new mentions and messages here." }); }
   };
   const turnOff = () => { window.localStorage.removeItem(DESKTOP_KEY); setEnabled(false); };
+  if (!permission) return null;
+  const supported = permission !== "unsupported";
   return <Section title="Desktop notifications" description="Show a pop-up from your browser for new mentions, direct messages, replies and ticket alerts while Synk is open in the background.">
     {!supported ? <p className={styles.notice}>This browser does not support notifications.</p>
       : permission === "denied" ? <p className={styles.notice}>Notifications are blocked for this site. Allow them in your browser&apos;s site settings, then come back here.</p>

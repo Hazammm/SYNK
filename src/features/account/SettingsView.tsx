@@ -62,7 +62,8 @@ export default function SettingsView({ initialSection, initialAccount, workspace
     setSection(next);
     const url = new URL(window.location.href);
     url.searchParams.set("section", next);
-    window.history.replaceState(null, "", url);
+    // Keep Next's history state. Replacing it with null reloads the previous section.
+    window.history.replaceState(window.history.state, "", url);
   }
   const reload = () => setRevision(value => value + 1);
 
