@@ -14,6 +14,8 @@ import { CalendarStatus, DesktopNotifications, PauseSettings, PushNotifications,
 import { SETTINGS_SECTIONS, type Account, type NotificationPreferences, type SettingsSection } from "@/lib/account-types";
 import styles from "./Settings.module.css";
 import { forgetOfflineData } from "@/features/chat/outbox";
+import { useI18n } from "@/i18n/I18nProvider";
+import { LOCALES } from "@/i18n/dictionaries";
 
 const SECTIONS: Record<SettingsSection, { label: string; icon: typeof UserRound }> = {
   profile: { label: "Profile", icon: UserRound },
@@ -37,6 +39,7 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
   inviteDeliveryFailed?: boolean;
   welcomeEmailFailed?: boolean;
 }) {
+  const { t } = useI18n();
   const sections = SETTINGS_SECTIONS.filter(id => (id !== "members" || workspace) && (id !== "admin" || workspace?.role === "ADMIN"));
   const pick = (value?: string) => { const found = sectionOf(value); return sections.includes(found) ? found : "profile"; };
   const [section, setSection] = useState(pick(initialSection));
@@ -62,10 +65,10 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
   const reload = () => setRevision(value => value + 1);
 
   return <div className={styles.page}>
-    <header className={styles.header}><h1>Settings</h1><p>Manage your account, how Synk looks, and the workspaces you belong to.</p></header>
+    <header className={styles.header}><h1>{t.settings.title}</h1><p>Manage your account, how Synk looks, and the workspaces you belong to.</p></header>
     <div className={styles.layout}>
       <nav className={styles.nav} aria-label="Settings sections">
-        {sections.map(id => { const { label, icon: Icon } = SECTIONS[id]; return <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => choose(id)}><Icon size={16} aria-hidden="true" /> {label}</button>; })}
+        {sections.map(id => { const { label, icon: Icon } = SECTIONS[id]; return <button key={id} type="button" aria-current={section === id ? "page" : undefined} onClick={() => choose(id)}><Icon size={16} aria-hidden="true" /> {t.settings.sections[id] ?? label}</button>; })}
       </nav>
       <div className={styles.body}>
         {welcomeEmailFailed && <p role="alert" className={styles.error}>Your account is ready, but the welcome email could not be sent.</p>}
@@ -75,7 +78,7 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
           {section === "profile" && <ProfileDetails account={account} onSaved={reload} />}
           {section === "status" && <><StatusSettings account={account} onSaved={reload} /><CalendarStatus /></>}
           {section === "notifications" && <><Notifications account={account} onSaved={reload} /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><QuietHours account={account} onSaved={reload} /><DesktopNotifications /><PushNotifications /></>}
-          {section === "appearance" && <Appearance />}
+          {section === "appearance" && <><Appearance /><Language /></>}
           {section === "security" && <><Security account={account} onChanged={reload} /><TwoFactor account={account} onChanged={reload} /></>}
           {section === "workspaces" && <Workspaces account={account} onChanged={reload} />}
           {section === "admin" && workspace?.role === "ADMIN" && <WorkspaceAdmin workspaceId={workspace.id} />}
@@ -170,6 +173,25 @@ function Appearance() {
         <span className={styles.swatch} data-swatch={item.id} aria-hidden="true"><i /><i /><i /></span><strong>{item.label}</strong><small>{item.hint}</small>
       </button>)}
     </div>
+  </Section>;
+}
+
+// The language for menus and settings. Saved in a cookie; the page reloads so the text direction changes too.
+function Language() {
+  const { locale, t } = useI18n();
+  const { busy, run, feedback } = useSaving();
+  const choose = (next: string) => void run(async () => {
+    await request("/api/me/locale", { method: "PUT", body: JSON.stringify({ locale: next }) });
+    window.location.reload();
+    return t.settings.language.saved;
+  });
+  return <Section title={t.settings.language.title} description={t.settings.language.description}>
+    <div className={styles.form}><label>{t.settings.language.label}
+      <select value={locale} disabled={busy} onChange={event => choose(event.target.value)}>
+        {LOCALES.map(code => <option key={code} value={code}>{t.languages[code]}</option>)}
+      </select>
+    </label></div>
+    {feedback}
   </Section>;
 }
 
