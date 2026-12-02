@@ -1610,12 +1610,15 @@ function Feed({
 
       // Group consecutive messages by same author within 5 minutes. A post by an app or workflow in someone's
       // name is a different sender, so it keeps its own header and its "via" label.
-      const authorId = `${msg.authorId ?? msg.sender.id}|${msg.viaApp ?? ""}`;
+      // A message still being sent is "me" until the server confirms it; treat it as the viewer so it does not jump.
+      const sender = msg.sender.id === "me" ? viewerId : msg.authorId ?? msg.sender.id;
+      const authorId = `${sender}|${msg.viaApp ?? ""}`;
       const isGrouped = authorId === lastAuthorId && msgTime - lastTime < 5 * 60 * 1000;
 
       items.push(
         <MessageCard
-          key={msg.id}
+          // Your own messages keep one key from "sending" to sent, so confirming one does not remount it (and drop focus).
+          key={msg.clientId && sender === viewerId ? `own:${msg.clientId}` : msg.id}
           message={msg}
           workspaceId={channel.workspaceId}
           viewerId={viewerId}
