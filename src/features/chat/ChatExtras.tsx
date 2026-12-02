@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Archive, Bookmark, BookmarkCheck, Clock3, FilePen, FileText, Forward, Hash, Link2, Lock, MailOpen, Megaphone, MessagesSquare, X } from "lucide-react";
+import { Archive, Bookmark, BookmarkCheck, Clock3, FilePen, FileText, Forward, Hash, Link2, Lock, Mail, MailOpen, Megaphone, MessagesSquare, X } from "lucide-react";
 import { Avatar, Button, Input, SkeletonList } from "@/components/Primitives";
 import Modal from "@/components/Modal";
 import { initialsOf } from "@/components/ProfileMenu";
@@ -143,6 +143,7 @@ export function ChannelSettingsModal({ channel, viewerId, onClose, onChanged }: 
         <span><strong><Archive size={15} aria-hidden="true" /> {channel.archived ? "Unarchive" : "Archive"}</strong><small>{channel.archived ? "Reopens the channel for new messages." : "Keeps the history but stops new messages. You can unarchive it later."}</small></span>
         <Button disabled={busy} onClick={() => void save({ archived: !channel.archived }, channel.archived ? "The channel is open again." : "The channel is archived.")}>{channel.archived ? "Unarchive" : "Archive channel"}</Button>
       </div>}
+      <ChannelEmail channelId={channel.id} />
       <h3 className={styles.settingsHeading}>Members</h3>
       {!members && !error && <SkeletonList label="Loading members…" rows={2} height={36} />}
       <ul className={styles.settingsMembers}>{members?.map(member => <li key={member.user.id}>
@@ -154,6 +155,30 @@ export function ChannelSettingsModal({ channel, viewerId, onClose, onChanged }: 
       <p role="status" className={styles.settingsNotice}>{notice}</p>
     </section>
   </Modal>;
+}
+
+// Email into a channel, shown only when the server has inbound email set up.
+function ChannelEmail({ channelId }: { channelId: string }) {
+  const [state, setState] = useState<{ available: boolean; address: string | null; canManage: boolean } | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    request<{ available: boolean; address: string | null; canManage: boolean }>(`/api/channels/${channelId}/email`).then(setState).catch(() => undefined);
+  }, [channelId]);
+  if (!state?.available || (!state.address && !state.canManage)) return null;
+  const toggle = async (enabled: boolean) => {
+    setError("");
+    try {
+      const result = await request<{ address: string | null }>(`/api/channels/${channelId}/email`, { method: "PUT", body: JSON.stringify({ enabled }) });
+      setState({ ...state, address: result.address });
+    } catch (cause) { setError(messageOf(cause)); }
+  };
+  return <div className={styles.settingsAction}>
+    <span><strong><Mail size={15} aria-hidden="true" /> Email address</strong>
+      <small>{state.address ? <>Emails sent to <code>{state.address}</code> are posted here, labelled &quot;via Email&quot;.</> : "Get an address that posts any email it receives into this channel."}</small>
+      {error && <small role="alert" className={styles.error}>{error}</small>}
+    </span>
+    {state.canManage && <Button onClick={() => void toggle(!state.address)}>{state.address ? "Turn off" : "Get address"}</Button>}
+  </div>;
 }
 
 type Pick = (channelId: string, messageId: string) => void;

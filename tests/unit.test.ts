@@ -759,14 +759,14 @@ test("quiet hours follow the person's time zone and can cross midnight", async (
 });
 test("the app directory says which integrations this server has set up", async () => {
   const { appDirectory } = await import("../src/features/apps/directory");
-  const keys = ["GITHUB_ID", "GITHUB_SECRET", "BITBUCKET_ID", "BITBUCKET_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "AI_SERVICE_URL", "AI_SERVICE_SECRET", "MAILTRAP_API_TOKEN", "MAIL_FROM", "MAILTRAP_HOST"] as const;
+  const keys = ["GITHUB_ID", "GITHUB_SECRET", "BITBUCKET_ID", "BITBUCKET_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "AI_SERVICE_URL", "AI_SERVICE_SECRET", "MAILTRAP_API_TOKEN", "MAIL_FROM", "MAILTRAP_HOST", "DROPBOX_APP_KEY", "ONEDRIVE_CLIENT_ID", "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "INBOUND_EMAIL_DOMAIN", "MAILGUN_WEBHOOK_SIGNING_KEY", "POSTMARK_INBOUND_SECRET"] as const;
   const saved = keys.map(key => [key, process.env[key]] as const);
   try {
     for (const key of keys) Reflect.deleteProperty(process.env, key);
     const ready = () => Object.fromEntries(appDirectory().map(app => [app.id, app.ready]));
-    assert.deepEqual(ready(), { webhooks: true, github: false, bitbucket: false, drive: false, ai: false, email: false, install: true });
-    Object.assign(process.env, { GITHUB_ID: "id", GITHUB_SECRET: "secret", AI_SERVICE_URL: "http://127.0.0.1:8000", AI_SERVICE_SECRET: "x".repeat(32), MAILTRAP_API_TOKEN: "t", MAIL_FROM: "a@b.test" });
-    assert.deepEqual(ready(), { webhooks: true, github: true, bitbucket: false, drive: false, ai: true, email: true, install: true });
+    assert.deepEqual(ready(), { webhooks: true, github: false, bitbucket: false, drive: false, dropbox: false, onedrive: false, calendar: false, "email-in": false, sso: false, scim: true, ai: false, email: false, install: true });
+    Object.assign(process.env, { GITHUB_ID: "id", GITHUB_SECRET: "secret", AI_SERVICE_URL: "http://127.0.0.1:8000", AI_SERVICE_SECRET: "x".repeat(32), MAILTRAP_API_TOKEN: "t", MAIL_FROM: "a@b.test", DROPBOX_APP_KEY: "k", INBOUND_EMAIL_DOMAIN: "in.example.test", POSTMARK_INBOUND_SECRET: "p" });
+    assert.deepEqual(ready(), { webhooks: true, github: true, bitbucket: false, drive: false, dropbox: true, onedrive: false, calendar: false, "email-in": true, sso: false, scim: true, ai: true, email: true, install: true });
     assert.equal(JSON.stringify(appDirectory()).includes("secret"), false); // only ready or not, never the values
   } finally {
     for (const [key, value] of saved) { if (value === undefined) Reflect.deleteProperty(process.env, key); else process.env[key] = value; }
@@ -908,4 +908,28 @@ test("search modifiers are read from the query and the rest is searched as text"
   // Unknown or malformed modifiers stay part of the text.
   assert.deepEqual(parseSearchQuery("before:yesterday has:emoji http://x").text, "before:yesterday has:emoji http://x");
   assert.deepEqual(parseSearchQuery("plain words"), { text: "plain words", has: [] });
+});
+
+test("guests are workspace members who cannot browse, join or create channels", () => {
+  assert.equal(can("workspace:read", { role: "GUEST" }), true);
+  assert.equal(can("workspace:member", { role: "GUEST" }), false);
+  assert.equal(can("workspace:member", { role: "MEMBER" }), true);
+  assert.equal(can("channel:write", { role: "GUEST", channelMember: true }), true);
+});
+
+test("single sign-on is off until its keys are set, then maps the identity provider's profile", async () => {
+  const { oidcEnabled, oidcProvider } = await import("../src/lib/oidc-provider");
+  const saved = { ...process.env };
+  delete process.env.OIDC_ISSUER;
+  assert.equal(oidcEnabled(), false);
+  Object.assign(process.env, { OIDC_ISSUER: "https://login.example.test/", OIDC_CLIENT_ID: "synk", OIDC_CLIENT_SECRET: "secret", OIDC_NAME: "Acme SSO" });
+  try {
+    assert.equal(oidcEnabled(), true);
+    const provider = oidcProvider();
+    assert.equal(provider.wellKnown, "https://login.example.test/.well-known/openid-configuration");
+    assert.equal(provider.name, "Acme SSO");
+    assert.deepEqual(await provider.profile({ sub: "u1", email: "Asra@Example.test", preferred_username: "asra" }, {}), { id: "u1", name: "asra", email: "asra@example.test", image: null });
+  } finally {
+    for (const key of ["OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "OIDC_NAME"]) if (saved[key] === undefined) delete process.env[key]; else process.env[key] = saved[key];
+  }
 });
