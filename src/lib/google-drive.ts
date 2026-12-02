@@ -36,7 +36,7 @@ type StoredAccount = {
 
 export { googleDriveConfigured };
 
-async function refreshGoogle(account: StoredAccount) {
+export async function refreshGoogle(account: StoredAccount) {
   if (!account.refresh_token) throw new AppError(409, "Connect Google Drive to attach files from Drive.");
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
