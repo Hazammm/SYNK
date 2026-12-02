@@ -44,9 +44,12 @@ export function ProfileDetails({ account, onSaved }: { account: Account; onSaved
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (!timezone) return;
     filledTimezone.current = true;
-    setForm(current => current.timezone ? current : { ...current, timezone });
     void request("/api/me", { method: "PATCH", body: JSON.stringify({ timezone }) })
-      .then(() => { onSaved(); window.dispatchEvent(new Event(ACCOUNT_CHANGED)); })
+      .then(() => {
+        setForm(current => current.timezone ? current : { ...current, timezone });
+        onSaved();
+        window.dispatchEvent(new Event(ACCOUNT_CHANGED));
+      })
       .catch(() => { filledTimezone.current = false; });
   }, [account.profile.timezone, onSaved]);
   const save = (event: React.FormEvent) => {
@@ -239,12 +242,14 @@ export function PushNotifications() {
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
   const { busy, run, feedback } = useSaving();
   useEffect(() => {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
-      setPublicKey(null);
-      return;
+    const ready = "serviceWorker" in navigator && "PushManager" in window;
+    const key = ready
+      ? request<{ publicKey: string | null }>("/api/push").then(result => result.publicKey).catch(() => null)
+      : Promise.resolve(null);
+    void key.then(setPublicKey);
+    if (ready) {
+      navigator.serviceWorker.ready.then(registration => registration.pushManager.getSubscription()).then(setSubscription).catch(() => undefined);
     }
-    request<{ publicKey: string | null }>("/api/push").then(result => setPublicKey(result.publicKey)).catch(() => setPublicKey(null));
-    navigator.serviceWorker.ready.then(registration => registration.pushManager.getSubscription()).then(setSubscription).catch(() => undefined);
   }, []);
   if (publicKey === undefined) return null;
   if (!publicKey) {
