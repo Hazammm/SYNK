@@ -52,10 +52,10 @@ test("forward a message, keep a draft, star a channel and use slash commands", a
   await expect(log.getByText("Forwarded from #general")).toBeVisible();
 
   // Star it: it moves to the Starred section.
-  // Scoped to #random's own visible header: opening a channel briefly leaves a hidden copy of the page behind.
-  const header = shown(page.locator("header").filter({ has: page.getByRole("heading", { name: `random-${nonce}` }) }));
-  await header.getByRole("button", { name: "Add to Starred" }).click();
-  await expect(header.getByRole("button", { name: "Remove from Starred" })).toBeVisible();
+  // The visible star button in #random's own region: opening a channel briefly leaves a hidden copy of the page behind.
+  const random = page.getByRole("region", { name: `Channel random-${nonce}` });
+  await shown(random.getByRole("button", { name: "Add to Starred" })).click();
+  await expect(shown(random.getByRole("button", { name: "Remove from Starred" }))).toBeVisible();
   await expect(shown(page.getByRole("button", { name: "Starred", exact: true })).first()).toBeVisible(); // the section heading
 
   // Leave a draft, open the Drafts view, and come back to it.
@@ -75,10 +75,10 @@ test("forward a message, keep a draft, star a channel and use slash commands", a
   await expect(page.getByRole("status").filter({ hasText: "Status updated." })).toBeVisible();
   await composer.fill("/mute");
   await composer.press("Enter");
-  await expect(header.getByRole("button", { name: "Unmute conversation" })).toBeVisible();
+  await expect(shown(random.getByRole("button", { name: "Unmute conversation" }))).toBeVisible();
   await composer.fill("/unmute");
   await composer.press("Enter");
-  await expect(header.getByRole("button", { name: "Mute conversation" })).toBeVisible();
+  await expect(shown(random.getByRole("button", { name: "Mute conversation" }))).toBeVisible();
 
   expect(errors).toEqual([]);
 });
