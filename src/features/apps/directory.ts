@@ -9,7 +9,20 @@ export type DirectoryApp = { id: string; name: string; description: string; read
 
 const mailReady = () => { try { assertMailerConfigured(); return true; } catch { return false; } };
 
-export function appDirectory(): DirectoryApp[] {
+// Synk AI is ready only when its URL is set and the agent answers /health. A short timeout keeps the apps page snappy.
+async function aiReady() {
+  const url = process.env.AI_SERVICE_URL, secret = process.env.AI_SERVICE_SECRET;
+  if (!url || !secret) return false;
+  try {
+    const response = await fetch(`${url.replace(/\/$/, "")}/health`, { signal: AbortSignal.timeout(800) });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function appDirectory(): Promise<DirectoryApp[]> {
+  const ai = await aiReady();
   return [
     { id: "webhooks", name: "Incoming webhooks", description: "Post messages into a channel from CI, monitoring or any tool that can send a web request.", ready: true, where: "Set up below on this page." },
     { id: "github", name: "GitHub", description: "Show pull requests on the tickets they name, and post opened and merged pull requests to a channel.", ready: hostAvailable("GITHUB"), where: "Board, then Repositories." },
@@ -21,7 +34,7 @@ export function appDirectory(): DirectoryApp[] {
     { id: "email-in", name: "Email into a channel", description: "Give a channel an email address; emails sent to it are posted there.", ready: Boolean(inboundEmailDomain()), where: "Channel settings, then Email address." },
     { id: "sso", name: "Single sign-on (OIDC)", description: "Sign in with your company's identity provider, such as Okta, Microsoft Entra ID or Auth0.", ready: oidcEnabled(), where: "The sign-in page." },
     { id: "scim", name: "SCIM provisioning", description: "Let your identity provider add, update and remove members.", ready: true, where: "Settings, then Workspace admin." },
-    { id: "ai", name: "Synk AI", description: "Create and update tickets, write pages, search, and summarise channels, with your permissions.", ready: Boolean(process.env.AI_SERVICE_URL && process.env.AI_SERVICE_SECRET), where: "Ask Synk AI in the top bar." },
+    { id: "ai", name: "Synk AI", description: "Create and update tickets, write pages, search, and summarise channels, with your permissions.", ready: ai, where: "Ask Synk AI in the top bar." },
     { id: "email", name: "Email", description: "Invitations, password resets and emails about mentions you missed.", ready: mailReady(), where: "Settings, then Notifications." },
     { id: "install", name: "Desktop and phone app", description: "Install Synk from your browser to open it in its own window, from your dock or home screen.", ready: true, where: "Your browser's Install or Add to Home Screen option." },
   ];

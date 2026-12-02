@@ -761,14 +761,20 @@ test("the app directory says which integrations this server has set up", async (
   const { appDirectory } = await import("../src/features/apps/directory");
   const keys = ["GITHUB_ID", "GITHUB_SECRET", "BITBUCKET_ID", "BITBUCKET_SECRET", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "AI_SERVICE_URL", "AI_SERVICE_SECRET", "MAILTRAP_API_TOKEN", "MAIL_FROM", "MAILTRAP_HOST", "DROPBOX_APP_KEY", "ONEDRIVE_CLIENT_ID", "OIDC_ISSUER", "OIDC_CLIENT_ID", "OIDC_CLIENT_SECRET", "INBOUND_EMAIL_DOMAIN", "MAILGUN_WEBHOOK_SIGNING_KEY", "POSTMARK_INBOUND_SECRET"] as const;
   const saved = keys.map(key => [key, process.env[key]] as const);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    if (String(input).includes("/health")) return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+    return originalFetch(input);
+  };
   try {
     for (const key of keys) Reflect.deleteProperty(process.env, key);
-    const ready = () => Object.fromEntries(appDirectory().map(app => [app.id, app.ready]));
-    assert.deepEqual(ready(), { webhooks: true, github: false, bitbucket: false, drive: false, dropbox: false, onedrive: false, calendar: false, "email-in": false, sso: false, scim: true, ai: false, email: false, install: true });
+    const ready = async () => Object.fromEntries((await appDirectory()).map(app => [app.id, app.ready]));
+    assert.deepEqual(await ready(), { webhooks: true, github: false, bitbucket: false, drive: false, dropbox: false, onedrive: false, calendar: false, "email-in": false, sso: false, scim: true, ai: false, email: false, install: true });
     Object.assign(process.env, { GITHUB_ID: "id", GITHUB_SECRET: "secret", AI_SERVICE_URL: "http://127.0.0.1:8000", AI_SERVICE_SECRET: "x".repeat(32), MAILTRAP_API_TOKEN: "t", MAIL_FROM: "a@b.test", DROPBOX_APP_KEY: "k", INBOUND_EMAIL_DOMAIN: "in.example.test", POSTMARK_INBOUND_SECRET: "p" });
-    assert.deepEqual(ready(), { webhooks: true, github: true, bitbucket: false, drive: false, dropbox: true, onedrive: false, calendar: false, "email-in": true, sso: false, scim: true, ai: true, email: true, install: true });
-    assert.equal(JSON.stringify(appDirectory()).includes("secret"), false); // only ready or not, never the values
+    assert.deepEqual(await ready(), { webhooks: true, github: true, bitbucket: false, drive: false, dropbox: true, onedrive: false, calendar: false, "email-in": true, sso: false, scim: true, ai: true, email: true, install: true });
+    assert.equal(JSON.stringify(await appDirectory()).includes("secret"), false); // only ready or not, never the values
   } finally {
+    globalThis.fetch = originalFetch;
     for (const [key, value] of saved) { if (value === undefined) Reflect.deleteProperty(process.env, key); else process.env[key] = value; }
   }
 });

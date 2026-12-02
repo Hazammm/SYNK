@@ -43,7 +43,8 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
   if (error) return <p role="alert" className={styles.error}>{error}</p>;
   if (!settings) return <SkeletonList label="Loading workspace settings…" height={140} />;
   const peak = Math.max(1, ...(analytics?.daily.map(day => day.messages) ?? [0]));
-  const busiest = analytics?.daily.reduce((top, day) => (day.messages > top.messages ? day : top), analytics.daily[0]);
+  // On a tie, prefer the most recent day so "busiest" tracks current activity.
+  const busiest = analytics?.daily.reduce((top, day) => (day.messages >= top.messages ? day : top), analytics.daily[0]);
   const dayName = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
   return <>
@@ -56,7 +57,7 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
     <Section title="Who can invite people" description="Admins can always invite. You can let every member invite teammates too.">
       <label className={styles.switchRow}>
         <span><strong>Every member can invite</strong><small>Members see the invite box under Settings, Members.</small></span>
-        <input type="checkbox" role="switch" checked={settings.invitePolicy === "EVERYONE"} disabled={policy.busy}
+        <input type="checkbox" role="switch" aria-checked={settings.invitePolicy === "EVERYONE"} checked={settings.invitePolicy === "EVERYONE"} disabled={policy.busy}
           onChange={event => save({ invitePolicy: event.target.checked ? "EVERYONE" : "ADMINS" }, event.target.checked ? "Every member can invite now." : "Only admins can invite now.", policy)} />
       </label>
       {policy.feedback}
@@ -69,7 +70,7 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
       </form>
       <label className={styles.switchRow}>
         <span><strong>Require Google sign-in</strong><small>New members must join with Google. Password-only invites are blocked.</small></span>
-        <input type="checkbox" role="switch" checked={settings.requireGoogleSignIn} disabled={join.busy}
+        <input type="checkbox" role="switch" aria-checked={settings.requireGoogleSignIn} checked={settings.requireGoogleSignIn} disabled={join.busy}
           onChange={event => save({ requireGoogleSignIn: event.target.checked }, event.target.checked ? "Google sign-in is required for new members." : "Password sign-in is allowed again.", join)} />
       </label>
       {join.feedback}
@@ -110,6 +111,7 @@ const AUDIT_LABELS: Record<string, string> = {
   "app.created": "Added an app", "app.deleted": "Removed an app",
   "messages.searched": "Searched all messages",
   "member.provisioned": "Added a member through SCIM",
+  "workflow.created": "Created a workflow", "workflow.deleted": "Deleted a workflow",
 };
 
 // Who changed what in this workspace's administration, newest first.
@@ -124,7 +126,7 @@ function AuditLog({ workspaceId }: { workspaceId: string }) {
     {!entries && !error && <SkeletonList label="Loading the audit log…" rows={3} height={32} />}
     {entries && !entries.length && <p className={styles.muted}>Nothing has been changed yet.</p>}
     {entries && entries.length > 0 && <ul className={styles.workspaces} aria-label="Audit log entries">{entries.map(entry => <li key={entry.id}>
-      <span><strong>{AUDIT_LABELS[entry.action] ?? entry.action}</strong>{entry.target}</span>
+      <span><strong>{AUDIT_LABELS[entry.action] ?? entry.action}</strong> · {entry.target}</span>
       <small>{entry.actor ?? "A former member"} · {new Date(entry.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
     </li>)}</ul>}
   </Section>;
@@ -138,7 +140,12 @@ function EmojiAdmin({ workspaceId }: { workspaceId: string }) {
   const load = useCallback(() => { request<{ emoji: Array<{ shortcode: string; url: string }> }>(`/api/workspaces/${workspaceId}/emoji`).then(result => setItems(result.emoji)).catch(cause => setError(messageOf(cause))); }, [workspaceId]);
   useEffect(() => { load(); }, [load]);
   const upload = (file: File | undefined) => {
-    if (!file || !shortcode) return;
+    if (!file) return;
+    if (!shortcode.trim()) {
+      setError("Add a shortcode before choosing an image.");
+      return;
+    }
+    setError("");
     void saving.run(async () => {
       const body = new FormData();
       body.append("file", file);
@@ -160,7 +167,7 @@ function EmojiAdmin({ workspaceId }: { workspaceId: string }) {
     {error && <p role="alert" className={styles.error}>{error}</p>}
     <form className={styles.form} onSubmit={event => event.preventDefault()}>
       <label>Shortcode<Input value={shortcode} onChange={event => setShortcode(event.target.value.toLowerCase())} placeholder="party-parrot" maxLength={32} /></label>
-      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => { upload(event.target.files?.[0]); event.target.value = ""; }} />
+      <input type="file" aria-label="Emoji image" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event => { upload(event.target.files?.[0]); event.target.value = ""; }} />
     </form>
     {saving.feedback}
     <ul className={styles.workspaces}>
@@ -179,7 +186,7 @@ function Retention({ settings, onSave, saving }: { settings: Settings; onSave: (
     </form>
     <label className={styles.switchRow}>
       <span><strong>Legal hold</strong><small>Keeps every message, whatever the retention setting, until it is turned off.</small></span>
-      <input type="checkbox" role="switch" checked={settings.legalHold} disabled={saving.busy} onChange={event => onSave({ legalHold: event.target.checked }, event.target.checked ? "Legal hold is on. Nothing will be deleted." : "Legal hold is off.")} />
+      <input type="checkbox" role="switch" aria-checked={settings.legalHold} checked={settings.legalHold} disabled={saving.busy} onChange={event => onSave({ legalHold: event.target.checked }, event.target.checked ? "Legal hold is on. Nothing will be deleted." : "Legal hold is off.")} />
     </label>
     {saving.feedback}
   </Section>;
@@ -231,7 +238,7 @@ function MessageSearch({ workspaceId }: { workspaceId: string }) {
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {results && !results.length && <p className={styles.muted}>No messages matched.</p>}
     {results && results.length > 0 && <ul className={styles.workspaces} aria-label="Matching messages">{results.map(item => <li key={item.id}>
-      <span><strong>{item.place} · {item.author}</strong>{item.deleted ? "(deleted) " : ""}{item.text}</span>
+      <span><strong>{item.place} · {item.author}</strong> {item.deleted ? "(deleted) " : ""}{item.text}</span>
       <small>{new Date(item.at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</small>
     </li>)}</ul>}
   </Section>;

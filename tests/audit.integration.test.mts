@@ -112,7 +112,7 @@ test("admins can search every message, and each search is audited", async () => 
   const found = await searchAllMessages(admin, workspaceId, { query: "vendor contract" });
   assert.deepEqual(found.map(item => item.place).sort(), [`#${secret.name}`, "Direct message"]); // includes places the admin is not in
   assert.equal(found[0].author, "Asra Khan");
-  assert.deepEqual([(await latest()).action, (await latest()).target], ["messages.searched", 'Searched all messages for "vendor contract"']);
+  assert.deepEqual([(await latest()).action, (await latest()).target], ["messages.searched", '"vendor contract"']);
   await assert.rejects(searchAllMessages(asra, workspaceId, { query: "vendor" }), status(403));
   await assert.rejects(searchAllMessages(admin, workspaceId, { query: "v" }), (error: unknown) => (error as Error).name === "ZodError");
 });

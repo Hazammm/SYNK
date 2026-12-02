@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import SettingsView from "@/features/account/SettingsView";
-import { requirePageUser } from "@/lib/session";
+import { getAccount } from "@/features/account/service";
+import { requireLoginSession, requirePageUser } from "@/lib/session";
 import { resolveActiveWorkspace } from "@/lib/workspace-context";
 
 export const instant = false;
@@ -12,7 +13,10 @@ export default async function SettingsPage({ searchParams }: {
   const user = await requirePageUser();
   const params = await searchParams;
   const targetId = await resolveActiveWorkspace(user.id);
-  if (!targetId) return <SettingsView initialSection={params.section} />;
+  if (!targetId) {
+    const { sessionId } = await requireLoginSession();
+    return <SettingsView initialSection={params.section} initialAccount={await getAccount(user.id, sessionId)} />;
+  }
   const query = new URLSearchParams(Object.entries(params).filter((entry): entry is [string, string] => typeof entry[1] === "string"));
   const search = query.toString();
   redirect(`/w/${targetId}/settings${search ? `?${search}` : ""}`);

@@ -7,5 +7,5 @@ export const ACCOUNT_CHANGED = "synk-account-changed";
 // Window event fired when you change your own status; detail is { userId, status }.
 export const STATUS_CHANGED = "synk-status-changed";
 
-// Window event fired when a slash command changes a conversation for you; detail is { channelId, muted?, left? }.
+// Window event fired when a conversation changes for you; detail is { channelId, muted?, starred?, left? }.
 export const CHANNEL_UPDATED = "synk-channel-updated";
