@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline · Synk</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: system-ui, sans-serif; background: #f7f9f8; color: #19201d; }
+    main { max-width: 360px; padding: 24px; text-align: center; }
+    img { width: 56px; height: 56px; }
+    h1 { font-size: 20px; margin: 16px 0 8px; }
+    p { color: #4b5650; line-height: 1.5; margin: 0 0 20px; }
+    button { border: 0; border-radius: 8px; padding: 10px 16px; background: #17785f; color: #fff; font: inherit; cursor: pointer; }
+    @media (prefers-color-scheme: dark) { body { background: #111413; color: #e8ece9; } p { color: #a7b0ab; } }
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/icons/icon-192.png" alt="">
+    <h1>You're offline</h1>
+    <p>Synk can't reach the server. Pages you already have open keep their messages, and anything you send waits until you're back online.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>

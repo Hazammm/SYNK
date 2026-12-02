@@ -37,12 +37,13 @@ import type { Account, PersonStatus } from "@/lib/account-types";
 import { CHANNEL_UPDATED, STATUS_CHANGED } from "@/lib/events";
 import { findInvitee, parseSlashCommand, type SlashCommand } from "./slash";
 import { CustomEmojiImg } from "./CustomEmoji";
+import { flushOutbox, isOffline, queueMessage } from "./outbox";
 import styles from "./Chat.module.css";
 
 const QUICK_EMOJIS = ["👍", "❤️", "😂", "🎉", "🚀", "👀", "🔥", "✨", "🙌", "💯"];
 
 type Member = {
-  role: "ADMIN" | "MEMBER";
+  role: "ADMIN" | "MEMBER" | "GUEST";
   user: { id: string; name: string | null; email: string | null; image?: string | null };
 };
 
@@ -105,6 +106,19 @@ export function RichComposer({
     request<{ groups: Array<{ id: string; handle: string; name: string }> }>(`/api/workspaces/${workspaceId}/groups`)
       .then(result => setGroups(result.groups)).catch(() => undefined);
   }, [workspaceId]);
+
+  // Send anything written while offline as soon as the connection is back (and once on load).
+  const updateStatus = useRef(onUpdateStatus);
+  useEffect(() => { updateStatus.current = onUpdateStatus; });
+  useEffect(() => {
+    const flush = () => void flushOutbox((clientId, message) => {
+      updateStatus.current(clientId, message ? "sent" : "failed", message ?? undefined);
+      if (message) setError("");
+    });
+    flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, []);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -505,8 +519,13 @@ export function RichComposer({
       });
       onUpdateStatus(clientId, "sent", result.message);
     } catch (err) {
-      setError(messageOf(err));
-      onUpdateStatus(clientId, "failed");
+      if (isOffline(err)) {
+        queueMessage({ channelId, payload });
+        setError("You're offline. This message will send when you reconnect.");
+      } else {
+        setError(messageOf(err));
+        onUpdateStatus(clientId, "failed");
+      }
     } finally {
       setBusy(false);
     }

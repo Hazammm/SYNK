@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Avatar, Button, Input } from "@/components/Primitives";
 import { initialsOf } from "@/components/ProfileMenu";
 import { messageOf, request } from "@/lib/client-http";
@@ -215,6 +215,44 @@ export function DesktopNotifications() {
           {enabled ? <Button onClick={turnOff}>Turn off desktop notifications</Button> : <Button variant="primary" onClick={() => void turnOn()}>Turn on desktop notifications</Button>}
           <span className={styles.hint}>{enabled ? "On in this browser." : "Off in this browser."}</span>
         </div>}
+  </Section>;
+}
+
+const keyBytes = (base64: string) => Uint8Array.from(atob(base64.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(base64.length / 4) * 4, "=")), char => char.charCodeAt(0));
+
+// Web push: alerts reach this device even when Synk is closed. Hidden when the server has no VAPID keys.
+export function PushNotifications() {
+  const [publicKey, setPublicKey] = useState<string | null>(null);
+  const [subscription, setSubscription] = useState<PushSubscription | null>(null);
+  const { busy, run, feedback } = useSaving();
+  useEffect(() => {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
+    request<{ publicKey: string | null }>("/api/push").then(result => setPublicKey(result.publicKey)).catch(() => undefined);
+    navigator.serviceWorker.ready.then(registration => registration.pushManager.getSubscription()).then(setSubscription).catch(() => undefined);
+  }, []);
+  if (!publicKey) return null;
+  const turnOn = () => void run(async () => {
+    if (await Notification.requestPermission() !== "granted") throw new Error("Notifications are blocked for this site. Allow them in your browser's site settings.");
+    const registration = await navigator.serviceWorker.ready;
+    const created = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+    await request("/api/push", { method: "POST", body: JSON.stringify(created.toJSON()) });
+    setSubscription(created);
+    return "Push notifications are on for this device.";
+  });
+  const turnOff = () => void run(async () => {
+    if (subscription) {
+      await request("/api/push", { method: "DELETE", body: JSON.stringify({ endpoint: subscription.endpoint }) });
+      await subscription.unsubscribe();
+    }
+    setSubscription(null);
+    return "Push notifications are off for this device.";
+  });
+  return <Section title="Push notifications" description="Get mentions, direct messages and ticket alerts on this device even when Synk is closed. Paused alerts and quiet hours still apply.">
+    <div className={styles.actions}>
+      {subscription ? <Button disabled={busy} onClick={turnOff}>Turn off on this device</Button> : <Button variant="primary" disabled={busy} onClick={turnOn}>Turn on for this device</Button>}
+      <span className={styles.hint}>{subscription ? "On for this device." : "Off for this device."}</span>
+    </div>
+    {feedback}
   </Section>;
 }
 

@@ -8,8 +8,8 @@
  * In a single transaction:
  *   - Claim the invite (mark ACCEPTED)
  *   - Create User (emailVerified) + Account (google) if not already existing
- *   - Create Membership (MEMBER)
- *   - Grant READ access to existing projects
+ *   - Create Membership with the invite's role (guests join only their channels)
+ *   - Grant READ access to existing projects (members only)
  *   - Set lastActiveWorkspaceId
  *
  * After this the response sets the NextAuth session cookie so the client can
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
           status: "PENDING",
           expiresAt: { gt: new Date() },
         },
-        select: { id: true, workspaceId: true, workspace: { select: { name: true } } },
+        select: { id: true, workspaceId: true, role: true, channelIds: true, workspace: { select: { name: true } } },
       });
       if (!invite) throw Object.assign(new Error("Invitation not found or expired."), { status: 410 });
       const { assertCanJoinWorkspace } = await import("@/features/workspaces/join-guard");
@@ -95,24 +95,12 @@ export async function POST(request: Request) {
         update: { userId },
       });
 
-      // Grant membership.
-      await tx.membership.upsert({
-        where: { workspaceId_userId: { workspaceId: invite.workspaceId, userId } },
-        create: { workspaceId: invite.workspaceId, userId, role: "MEMBER" },
-        update: {},
-      });
+      // Membership with the invite's role: members get read access to projects, guests only their channels.
+      const { joinFromInvite } = await import("@/features/workspaces/invites");
+      await joinFromInvite(tx, invite, userId);
 
-      // Grant READ access to all existing projects in the workspace.
-      const projects = await tx.project.findMany({ where: { workspaceId: invite.workspaceId }, select: { id: true } });
-      if (projects.length) {
-        await tx.projectAccess.createMany({
-          data: projects.map(p => ({ projectId: p.id, userId, level: "READ" as const })),
-          skipDuplicates: true,
-        });
-      }
-
-      // Auto-join default channels
-      const defaultChannels = await tx.channel.findMany({
+      // Auto-join default channels (not for guests)
+      const defaultChannels = invite.role === "GUEST" ? [] : await tx.channel.findMany({
         where: { workspaceId: invite.workspaceId, isDefault: true },
         select: { id: true },
       });
