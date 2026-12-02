@@ -34,9 +34,20 @@ export function ProfileDetails({ account, onSaved }: { account: Account; onSaved
   const router = useRouter();
   const [form, setForm] = useState({ name: account.name, ...account.profile });
   const photo = useRef<HTMLInputElement>(null);
+  const filledTimezone = useRef(false);
   const details = useSaving(), picture = useSaving();
   const set = (field: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [field]: event.target.value });
   const changed = () => { onSaved(); router.refresh(); window.dispatchEvent(new Event(ACCOUNT_CHANGED)); };
+  // Quiet hours and local time need a zone. Fill an empty one from this device once and save it.
+  useEffect(() => {
+    if (filledTimezone.current || account.profile.timezone) return;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!timezone) return;
+    filledTimezone.current = true;
+    void request("/api/me", { method: "PATCH", body: JSON.stringify({ timezone }) })
+      .then(() => { setForm(current => current.timezone ? current : { ...current, timezone }); })
+      .catch(() => { filledTimezone.current = false; });
+  }, [account.profile.timezone]);
   const save = (event: React.FormEvent) => {
     event.preventDefault();
     void details.run(async () => {
@@ -199,16 +210,25 @@ export function PauseSettings({ account, onSaved }: { account: Account; onSaved:
 }
 
 // Pop-ups from the browser when a new alert arrives and Synk is in the background. Kept per browser.
+// The first render matches the server. Browser permission is read after mount.
 export function DesktopNotifications() {
-  const supported = typeof window !== "undefined" && "Notification" in window;
-  const [permission, setPermission] = useState(supported ? Notification.permission : "denied");
-  const [enabled, setEnabled] = useState(supported && window.localStorage.getItem(DESKTOP_KEY) === "on");
+  const [permission, setPermission] = useState<NotificationPermission | "unsupported" | null>(null);
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    const supported = "Notification" in window;
+    const next = supported ? Notification.permission : "unsupported";
+    const on = supported && window.localStorage.getItem(DESKTOP_KEY) === "on";
+    const frame = requestAnimationFrame(() => { setPermission(next); setEnabled(on); });
+    return () => cancelAnimationFrame(frame);
+  }, []);
   const turnOn = async () => {
     const result = permission === "granted" ? "granted" : await Notification.requestPermission();
     setPermission(result);
     if (result === "granted") { window.localStorage.setItem(DESKTOP_KEY, "on"); setEnabled(true); new Notification("Synk notifications are on", { body: "You'll see new mentions and messages here." }); }
   };
   const turnOff = () => { window.localStorage.removeItem(DESKTOP_KEY); setEnabled(false); };
+  if (!permission) return null;
+  const supported = permission !== "unsupported";
   return <Section title="Desktop notifications" description="Show a pop-up from your browser for new mentions, direct messages, replies and ticket alerts while Synk is open in the background.">
     {!supported ? <p className={styles.notice}>This browser does not support notifications.</p>
       : permission === "denied" ? <p className={styles.notice}>Notifications are blocked for this site. Allow them in your browser&apos;s site settings, then come back here.</p>
@@ -221,17 +241,27 @@ export function DesktopNotifications() {
 
 const keyBytes = (base64: string) => Uint8Array.from(atob(base64.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(base64.length / 4) * 4, "=")), char => char.charCodeAt(0));
 
-// Web push: alerts reach this device even when Synk is closed. Hidden when the server has no VAPID keys.
+// Web push: alerts reach this device even when Synk is closed.
 export function PushNotifications() {
-  const [publicKey, setPublicKey] = useState<string | null>(null);
+  const [publicKey, setPublicKey] = useState<string | null | undefined>(undefined);
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
   const { busy, run, feedback } = useSaving();
   useEffect(() => {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
-    request<{ publicKey: string | null }>("/api/push").then(result => setPublicKey(result.publicKey)).catch(() => undefined);
-    navigator.serviceWorker.ready.then(registration => registration.pushManager.getSubscription()).then(setSubscription).catch(() => undefined);
+    const ready = "serviceWorker" in navigator && "PushManager" in window;
+    const key = ready
+      ? request<{ publicKey: string | null }>("/api/push").then(result => result.publicKey).catch(() => null)
+      : Promise.resolve(null);
+    void key.then(setPublicKey);
+    if (ready) {
+      navigator.serviceWorker.ready.then(registration => registration.pushManager.getSubscription()).then(setSubscription).catch(() => undefined);
+    }
   }, []);
-  if (!publicKey) return null;
+  if (publicKey === undefined) return null;
+  if (!publicKey) {
+    return <Section title="Push notifications" description="Get mentions, direct messages and ticket alerts on this device even when Synk is closed.">
+      <p className={styles.notice}>Push is not set up on this server. An admin needs to set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (npx web-push generate-vapid-keys).</p>
+    </Section>;
+  }
   const turnOn = () => void run(async () => {
     if (await Notification.requestPermission() !== "granted") throw new Error("Notifications are blocked for this site. Allow them in your browser's site settings.");
     const registration = await navigator.serviceWorker.ready;
