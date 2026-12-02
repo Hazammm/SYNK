@@ -34,9 +34,21 @@ export function ProfileDetails({ account, onSaved }: { account: Account; onSaved
   const router = useRouter();
   const [form, setForm] = useState({ name: account.name, ...account.profile });
   const photo = useRef<HTMLInputElement>(null);
+  const filledTimezone = useRef(false);
   const details = useSaving(), picture = useSaving();
   const set = (field: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [field]: event.target.value });
   const changed = () => { onSaved(); router.refresh(); window.dispatchEvent(new Event(ACCOUNT_CHANGED)); };
+  // Quiet hours and local time need a zone. Fill an empty one from this device once and save it.
+  useEffect(() => {
+    if (filledTimezone.current || account.profile.timezone) return;
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!timezone) return;
+    filledTimezone.current = true;
+    setForm(current => current.timezone ? current : { ...current, timezone });
+    void request("/api/me", { method: "PATCH", body: JSON.stringify({ timezone }) })
+      .then(() => { onSaved(); router.refresh(); window.dispatchEvent(new Event(ACCOUNT_CHANGED)); })
+      .catch(() => { filledTimezone.current = false; });
+  }, [account.profile.timezone, onSaved, router]);
   const save = (event: React.FormEvent) => {
     event.preventDefault();
     void details.run(async () => {
@@ -221,17 +233,25 @@ export function DesktopNotifications() {
 
 const keyBytes = (base64: string) => Uint8Array.from(atob(base64.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(base64.length / 4) * 4, "=")), char => char.charCodeAt(0));
 
-// Web push: alerts reach this device even when Synk is closed. Hidden when the server has no VAPID keys.
+// Web push: alerts reach this device even when Synk is closed.
 export function PushNotifications() {
-  const [publicKey, setPublicKey] = useState<string | null>(null);
+  const [publicKey, setPublicKey] = useState<string | null | undefined>(undefined);
   const [subscription, setSubscription] = useState<PushSubscription | null>(null);
   const { busy, run, feedback } = useSaving();
   useEffect(() => {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) return;
-    request<{ publicKey: string | null }>("/api/push").then(result => setPublicKey(result.publicKey)).catch(() => undefined);
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+      setPublicKey(null);
+      return;
+    }
+    request<{ publicKey: string | null }>("/api/push").then(result => setPublicKey(result.publicKey)).catch(() => setPublicKey(null));
     navigator.serviceWorker.ready.then(registration => registration.pushManager.getSubscription()).then(setSubscription).catch(() => undefined);
   }, []);
-  if (!publicKey) return null;
+  if (publicKey === undefined) return null;
+  if (!publicKey) {
+    return <Section title="Push notifications" description="Get mentions, direct messages and ticket alerts on this device even when Synk is closed.">
+      <p className={styles.notice}>Push is not set up on this server. An admin needs to set VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (npx web-push generate-vapid-keys).</p>
+    </Section>;
+  }
   const turnOn = () => void run(async () => {
     if (await Notification.requestPermission() !== "granted") throw new Error("Notifications are blocked for this site. Allow them in your browser's site settings.");
     const registration = await navigator.serviceWorker.ready;

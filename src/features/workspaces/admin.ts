@@ -133,16 +133,25 @@ export async function applyRetention(now = new Date()) {
 export async function searchAllMessages(userId: string, workspaceId: string, input: unknown) {
   const { query } = z.object({ query: z.string().trim().min(2, "Type at least 2 characters.").max(200) }).strict().parse(input);
   await requireWorkspace(userId, workspaceId, "workspace:manage");
-  await audit({ workspaceId, actorId: userId, action: "messages.searched", target: `Searched all messages for "${query}"` });
+  await audit({ workspaceId, actorId: userId, action: "messages.searched", target: `"${query}"` });
   const words = query.split(/\s+/).filter(Boolean).slice(0, 6);
+  // Body is TipTap JSON, so DB "contains" also hits schema keys like "type". Keep those as candidates, then match plain text.
   const rows = await db.message.findMany({
     where: { workspaceId, AND: words.map(word => ({ body: { contains: word, mode: "insensitive" as const } })) },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 50,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 200,
     select: { id: true, body: true, createdAt: true, deletedAt: true, author: { select: { name: true, email: true } }, channel: { select: { name: true, type: true } } },
   });
-  return rows.map(row => ({
-    id: row.id, text: extractPlainText(row.body).slice(0, 300), at: row.createdAt.toISOString(), deleted: row.deletedAt !== null,
-    author: row.author.name ?? row.author.email ?? "Member",
-    place: row.channel.type === "DM" || row.channel.type === "GROUP_DM" ? "Direct message" : `#${row.channel.name}`,
-  }));
+  const lowered = words.map(word => word.toLowerCase());
+  const matched = [];
+  for (const row of rows) {
+    const text = extractPlainText(row.body);
+    if (!lowered.every(word => text.toLowerCase().includes(word))) continue;
+    matched.push({
+      id: row.id, text: text.slice(0, 300), at: row.createdAt.toISOString(), deleted: row.deletedAt !== null,
+      author: row.author.name ?? row.author.email ?? "Member",
+      place: row.channel.type === "DM" || row.channel.type === "GROUP_DM" ? "Direct message" : `#${row.channel.name}`,
+    });
+    if (matched.length >= 50) break;
+  }
+  return matched;
 }

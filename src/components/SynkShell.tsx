@@ -120,11 +120,11 @@ export default function SynkShell({
   return (
     <div className={styles.app} data-drawer={drawerOpen}>
       <a href="#synk-main" className={styles.skipLink}>Skip to content</a>
-      <button type="button" className={styles.scrim} aria-label="Close menu" tabIndex={drawerOpen ? 0 : -1} onClick={() => setDrawerOpen(false)} />
+      <button type="button" className={styles.scrim} aria-label="Close menu" aria-hidden={!drawerOpen} tabIndex={drawerOpen ? 0 : -1} onClick={() => setDrawerOpen(false)} />
 
       {/* Following any link in the rail closes the mobile drawer and any open menu. */}
       <aside className={styles.sidebar} aria-label="Workspace" onClick={event => { if ((event.target as HTMLElement).closest("a")) { setDrawerOpen(false); setPopover(null); } }}>
-        <button type="button" className={`${styles.iconButton} ${styles.drawerClose}`} onClick={() => setDrawerOpen(false)} aria-label="Close menu"><X size={18} aria-hidden="true" /></button>
+        <button type="button" className={`${styles.iconButton} ${styles.drawerClose}`} onClick={() => setDrawerOpen(false)} aria-label="Close menu" aria-hidden={!drawerOpen} tabIndex={drawerOpen ? 0 : -1}><X size={18} aria-hidden="true" /></button>
 
         <div className={styles.railSlot} data-rail-popover>
           <button className={styles.workspaceTile} type="button" aria-haspopup="menu" aria-expanded={popover === "workspace"} onClick={() => toggle("workspace")} title={`${displayName} (${role === "ADMIN" ? "admin" : role === "GUEST" ? "guest" : "member"})`}>
