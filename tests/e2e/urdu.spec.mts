@@ -27,7 +27,7 @@ test("switching to Urdu translates the menus and lays the page out right to left
   const base = new URL(page.url()).pathname.replace(/\/(overview|settings).*$/, "");
 
   await page.goto(`${base}/settings?section=appearance`);
-  await page.getByLabel("Language", { exact: true }).selectOption("ur");
+  await page.getByRole("combobox", { name: "Language", exact: true }).selectOption("ur");
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("lang", "ur");
   await expect(page.getByRole("heading", { name: "ترتیبات", level: 1 })).toBeVisible();
@@ -35,7 +35,7 @@ test("switching to Urdu translates the menus and lays the page out right to left
   if (process.env.URDU_SCREENSHOT) await page.screenshot({ path: process.env.URDU_SCREENSHOT, fullPage: false });
 
   // And back to English.
-  await page.getByLabel("زبان", { exact: true }).selectOption("en");
+  await page.getByRole("combobox", { name: "زبان", exact: true }).selectOption("en");
   await expect(page.locator("html")).not.toHaveAttribute("dir", "rtl");
   await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
 });
