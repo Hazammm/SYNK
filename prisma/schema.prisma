@@ -55,6 +55,9 @@ model User {
   statusEmoji              String               @default("")
   statusExpiresAt          DateTime?
   away                     Boolean              @default(false)
+  // Sets "In a meeting" from Google Calendar while an event is on; checked about once a minute.
+  calendarStatus           Boolean              @default(false)
+  calendarCheckedAt        DateTime?
   // Notifications are paused (snoozed, focus mode) until this time.
   notificationsPausedUntil DateTime?
   // Daily quiet hours in the person's time zone, as minutes after midnight. Both null when off.
