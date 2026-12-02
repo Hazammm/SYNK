@@ -33,8 +33,9 @@ const sectionOf = (value?: string): SettingsSection => SETTINGS_SECTIONS.find(se
 // The workspace in the URL, when settings are opened inside one; Members is only shown then.
 type CurrentWorkspace = { id: string; role: "ADMIN" | "MEMBER" | "GUEST"; userId: string };
 
-export default function SettingsView({ initialSection, workspace, inviteDeliveryFailed = false, welcomeEmailFailed = false }: {
+export default function SettingsView({ initialSection, initialAccount, workspace, inviteDeliveryFailed = false, welcomeEmailFailed = false }: {
   initialSection?: string;
+  initialAccount?: Account;
   workspace?: CurrentWorkspace;
   inviteDeliveryFailed?: boolean;
   welcomeEmailFailed?: boolean;
@@ -43,16 +44,17 @@ export default function SettingsView({ initialSection, workspace, inviteDelivery
   const sections = SETTINGS_SECTIONS.filter(id => (id !== "members" || workspace) && (id !== "admin" || workspace?.role === "ADMIN"));
   const pick = (value?: string) => { const found = sectionOf(value); return sections.includes(found) ? found : "profile"; };
   const [section, setSection] = useState(pick(initialSection));
-  const [account, setAccount] = useState<Account | null>(null);
+  const [account, setAccount] = useState<Account | null>(initialAccount ?? null);
   const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   useEffect(() => {
+    if (revision === 0 && initialAccount) return;
     const controller = new AbortController();
     request<{ account: Account }>("/api/me", { signal: controller.signal })
       .then(result => { setAccount(result.account); setError(""); })
       .catch(error => { if (!controller.signal.aborted) setError(messageOf(error)); });
     return () => controller.abort();
-  }, [revision]);
+  }, [revision, initialAccount]);
   // The profile menu links straight to a section, including when this page is already open.
   const [linkedSection, setLinkedSection] = useState(initialSection);
   if (linkedSection !== initialSection) { setLinkedSection(initialSection); setSection(pick(initialSection)); }
