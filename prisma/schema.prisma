@@ -310,6 +310,9 @@ model Channel {
   postingPolicy PostingPolicy   @default(EVERYONE)
   archivedAt    DateTime?
   createdAt     DateTime        @default(now())
+  // Email into this channel: <emailKey>@INBOUND_EMAIL_DOMAIN. Emails post in the name of whoever turned it on.
+  emailKey      String?         @unique
+  emailById     String?
   workspace     Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   creator       User            @relation(fields: [createdById], references: [id], onDelete: Restrict)
   members            ChannelMember[]
