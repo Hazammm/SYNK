@@ -7,5 +7,5 @@ export const instant = false;
 export default async function WorkspaceAppsPage({ params }: { params: Promise<{ workspaceId: string }> }) {
   const { workspaceId } = await params;
   await requireWorkspaceUser(workspaceId);
-  return <AppsView workspaceId={workspaceId} directory={appDirectory()} />;
+  return <AppsView workspaceId={workspaceId} directory={await appDirectory()} />;
 }
