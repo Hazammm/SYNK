@@ -1,0 +1,10 @@
+{
+  "appId": "app.synk.mobile",
+  "appName": "Synk",
+  "webDir": "www",
+  "server": {
+    "url": "https://synk.example.com",
+    "cleartext": false,
+    "allowNavigation": ["synk.example.com"]
+  }
+}
