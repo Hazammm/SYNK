@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { api } from "@/lib/errors";
 import { requireUser } from "@/lib/session";
 import { readWrite } from "@/lib/write-request";
@@ -5,6 +6,8 @@ import { deletePushSubscription, pushPublicKey, savePushSubscription } from "@/f
 
 // { publicKey } is null when this server has no VAPID keys, and the browser option stays hidden.
 export async function GET() {
+  // Read per request: outside api() so Next.js never prerenders it at build time.
+  await connection();
   return api(async () => { await requireUser(); return { publicKey: pushPublicKey() }; });
 }
 

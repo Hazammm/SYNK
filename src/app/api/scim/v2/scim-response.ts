@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { errorResponse } from "@/lib/errors";
 import { rateLimit } from "@/lib/rate-limit";
 import { authenticateScim, type ScimAuth } from "@/features/workspaces/scim";
@@ -6,6 +7,7 @@ const headers = { "Content-Type": "application/scim+json", "Cache-Control": "no-
 
 // Runs a SCIM request: checks the bearer token, then answers in SCIM's JSON shape, errors included.
 export async function scim(request: Request, action: (auth: ScimAuth) => Promise<unknown>, status = 200) {
+  await connection(); // per request, never prerendered
   try {
     const auth = await authenticateScim(request.headers.get("authorization"));
     rateLimit(`scim:${auth.workspaceId}`, 300);
