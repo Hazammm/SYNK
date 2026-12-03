@@ -178,11 +178,11 @@ export default function SynkShell({
 
         <div className={styles.railFoot}>
           <div className={styles.railSlot} data-rail-popover>
-            <button type="button" className={styles.createButton} aria-haspopup="menu" aria-expanded={popover === "create"} onClick={() => toggle("create")} aria-label="Create new" title="Create new">
+            <button type="button" className={styles.createButton} aria-haspopup="menu" aria-expanded={popover === "create"} onClick={() => toggle("create")} aria-label={t.create.button} title={t.create.button}>
               <Plus size={20} aria-hidden="true" />
             </button>
             {popover === "create" && (
-              <div className={`${styles.menu} ${styles.menuUp}`} role="menu" aria-label="Create">
+              <div className={`${styles.menu} ${styles.menuUp}`} role="menu" aria-label={t.create.menu}>
                 <span className={styles.menuLabel}>Create</span>
                 {create.map(({ label, hint, href, icon: Icon }) => (
                   <Link key={label} role="menuitem" href={href} className={styles.menuItem}>
