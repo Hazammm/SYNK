@@ -9,6 +9,7 @@ import { TICKETS_CHANGED, type AgentMessage, type AgentTarget, type ChatTurn, ty
 import { HttpError, messageOf, request } from "@/lib/client-http";
 import { trackerHref } from "../tickets/ui";
 import styles from "./Agent.module.css";
+import { useI18n } from "@/i18n/I18nProvider";
 
 const SUGGESTIONS = ["What is assigned to me?", "Create a high priority ticket called ", "Find everything about ", "Create a page called "];
 const ticketKeys = /\b([A-Z][A-Z0-9]{1,9}-[1-9]\d*)\b/;
@@ -23,6 +24,7 @@ function targetLink(target: AgentTarget, workspaceId: string) {
 
 // The assistant is available on every screen: a launcher button in the top bar opens this side panel.
 export default function AgentPanel({ launcherClassName = "" }: { launcherClassName?: string }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
@@ -33,8 +35,8 @@ export default function AgentPanel({ launcherClassName = "" }: { launcherClassNa
   }, [open]);
   const close = () => setOpen(false);
   return <>
-    <button ref={launcher} type="button" className={`${styles.launcher} ${launcherClassName}`} aria-label="Ask Synk AI" aria-expanded={open} aria-controls="synk-ai-panel" onClick={() => setOpen(!open)}>
-      <Sparkles size={15} aria-hidden="true" /> <span>Ask Synk AI</span>
+    <button ref={launcher} type="button" className={`${styles.launcher} ${launcherClassName}`} aria-label={t.topbar.askAi} aria-expanded={open} aria-controls="synk-ai-panel" onClick={() => setOpen(!open)}>
+      <Sparkles size={15} aria-hidden="true" /> <span>{t.topbar.askAi}</span>
     </button>
     {open && <Panel onClose={close} />}
   </>;
