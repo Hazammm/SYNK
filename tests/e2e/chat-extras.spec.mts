@@ -52,9 +52,12 @@ test("forward a message, keep a draft, star a channel and use slash commands", a
   await expect(log.getByText("Forwarded from #general")).toBeVisible();
 
   // Star it: it moves to the Starred section.
-  // The visible star button in #random's own region: opening a channel briefly leaves a hidden copy of the page behind.
+  // Opening a channel briefly leaves a hidden copy of the page behind, and a click keeps waiting on the element it
+  // first found. So retry the whole click: each try looks for the visible star button in #random's region again.
   const random = page.getByRole("region", { name: `Channel random-${nonce}` });
-  await shown(random.getByRole("button", { name: "Add to Starred" })).click();
+  await expect(async () => {
+    await shown(random.getByRole("button", { name: "Add to Starred" })).click({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(shown(random.getByRole("button", { name: "Remove from Starred" }))).toBeVisible();
   await expect(shown(page.getByRole("button", { name: "Starred", exact: true })).first()).toBeVisible(); // the section heading
 
