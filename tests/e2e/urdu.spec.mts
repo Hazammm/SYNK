@@ -31,7 +31,7 @@ test("switching to Urdu translates the menus and lays the page out right to left
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(page.locator("html")).toHaveAttribute("lang", "ur");
   await expect(page.getByRole("heading", { name: "ترتیبات", level: 1 })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Workspace navigation" }).getByText("ہوم")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "ورک اسپیس نیویگیشن" }).getByText("ہوم")).toBeVisible();
   if (process.env.URDU_SCREENSHOT) await page.screenshot({ path: process.env.URDU_SCREENSHOT, fullPage: false });
 
   // And back to English.

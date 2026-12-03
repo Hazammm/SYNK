@@ -151,7 +151,7 @@ export default function SynkShell({
           )}
         </div>
 
-        <nav className={styles.nav} aria-label="Workspace navigation">
+        <nav className={styles.nav} aria-label={t.nav.navigation}>
           {tabs.map(({ label, href, icon: Icon, active, badge }) => (
             <Link key={href} href={href} className={styles.railTab} aria-current={active ? "page" : undefined} title={label}>
               <span className={styles.railIcon}><Icon size={19} aria-hidden="true" />{badge ? <em className={styles.navCount} aria-label={`${unreadLabel} unread`}>{unreadLabel}</em> : null}</span>
