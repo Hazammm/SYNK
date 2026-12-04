@@ -79,5 +79,6 @@ test("Synk AI replies are shown as Markdown, with ticket links and no raw HTML",
   await expect(panel.getByRole("link", { name: "SYN-12" }).first()).toHaveAttribute("href", /\/tickets\/SYN-12\?workspaceId=/);
   await expect(panel.getByRole("link", { name: "guide" })).toHaveAttribute("target", "_blank");
   expect(await panel.locator("script").count()).toBe(0);
+  await expect(panel.getByText("window.hacked")).toHaveCount(0); // raw HTML is dropped, not shown
   expect(await page.evaluate(() => (window as unknown as { hacked?: boolean }).hacked)).toBeUndefined();
 });
