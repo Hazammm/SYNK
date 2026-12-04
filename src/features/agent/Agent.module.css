@@ -81,3 +81,6 @@
 .markdown h1 { font-size: var(--t-lg); }
 .markdown h2 { font-size: var(--t-md); }
 .markdown h3, .markdown h4 { font-size: var(--t-base); }
+.markdown ul, .markdown ol { display: grid; gap: 4px; margin: 0; padding-inline-start: 20px; }
+.markdown li::marker { color: var(--muted); }
+.markdown li > ul, .markdown li > ol { margin-top: 4px; }
