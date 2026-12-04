@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, History, Plus, Send, Sparkles, X } from "lucide-react";
+import { Check, CircleAlert, History, Plus, Send, X } from "lucide-react";
 import { Button } from "@/components/Primitives";
 import type { WorkspaceSummary } from "@/lib/chat-types";
 import { TICKETS_CHANGED, type AgentMessage, type AgentTarget, type ChatTurn, type ConversationDetail, type ConversationSummary } from "@/lib/agent-types";
@@ -60,7 +60,7 @@ function Panel({ onClose }: { onClose: () => void }) {
 
   return <aside id="synk-ai-panel" className={styles.panel} aria-label="Synk AI assistant" onKeyDown={event => { if (event.key === "Escape") onClose(); }}>
     <header className={styles.head}>
-      <Sparkles size={18} aria-hidden="true" /><h2>Synk AI</h2>
+      <SynkAiMark size={22} /><h2>Synk AI</h2>
       {workspaces && workspaces.length > 1 && <select aria-label="Workspace" value={workspaceId} onChange={event => choose(event.target.value)}>
         {workspaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>}
