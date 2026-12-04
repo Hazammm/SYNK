@@ -159,6 +159,7 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
       <div ref={log} className={styles.log} role="log" aria-live="polite" aria-label="Conversation">
         {loading && <p role="status" className={styles.note}>Loading…</p>}
         {!loading && !conversation && !sending && <div className={styles.welcome}>
+          <SynkAiMark size={40} className={styles.welcomeMark} />
           <p>Ask me to create or update tickets, write pages, or find anything in this workspace. I can only do what you are allowed to do, and I ask before changing an existing ticket.</p>
           <ul>{SUGGESTIONS.map(text => <li key={text}><button type="button" onClick={() => { setDraft(text); field.current?.focus(); }}>{text}</button></li>)}</ul>
         </div>}
