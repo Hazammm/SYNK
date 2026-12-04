@@ -51,7 +51,8 @@
 .decision { display: flex; gap: 8px; margin-top: 12px; }
 
 .composer { display: flex; align-items: flex-end; gap: 8px; margin: 10px 12px 12px; padding: 6px 6px 6px 16px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-sm); transition: border-color var(--d-base) var(--ease), box-shadow var(--d-base) var(--ease); }
-.composer textarea { flex: 1; min-height: 40px; max-height: 160px; padding: 6px 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t-md); resize: none; }
+/* Starts as one line and grows with the text, up to about six lines. */
+.composer textarea { flex: 1; field-sizing: content; min-height: 24px; max-height: 160px; padding: 6px 0; line-height: 1.45; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t-md); resize: none; }
 .composer textarea::placeholder { color: var(--faint); }
 .composer textarea:disabled { cursor: not-allowed; }
 /* The composer shows one focus ring around the whole field, not a second one on the text box. */
