@@ -76,7 +76,7 @@ export default function Landing() {
           <div>
             <div className={styles.sectionHead}>
               <h2>An AI agent with your permissions, not its own</h2>
-              <p>Ask Synk AI to create tickets, write pages or find anything in the workspace. It works through the same access rules you do.</p>
+              <p>Synk AI creates tickets, writes pages and finds anything in the workspace, and answers in clear, formatted replies. It works through the same access rules you do.</p>
             </div>
             <ul className={styles.points}>
               {AGENT_POINTS.map(({ icon: Icon, title, text }) => <li key={title}>
