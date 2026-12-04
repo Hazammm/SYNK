@@ -74,6 +74,7 @@ Every text pairing used in the interface meets WCAG AA (4.5:1) in both themes; t
 | Empty state | Icon tile, title, one line of help, one action |
 | Loading | Spinner with text (`PageLoading`) or `Skeleton` lines |
 | Error | Tinted red panel with a retry button where retry is possible |
+| Synk AI mark | `SynkAiMark`: Synk's chat bubble with a face, in the logo colours. On the **Synk AI** button, the panel header and the empty conversation. Replaces the generic sparkle icon |
 
 ## Layout
 
