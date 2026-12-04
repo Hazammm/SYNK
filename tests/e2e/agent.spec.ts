@@ -15,7 +15,7 @@ test("Synk AI panel: opens on any screen, needs a workspace, and closes with Esc
     workspaceName: `Agent QA ${nonce}`,
   });
 
-  const launcher = page.getByRole("button", { name: "Ask Synk AI" });
+  const launcher = page.getByRole("button", { name: "Synk AI", exact: true });
   await launcher.click();
   const panel = page.getByRole("complementary", { name: "Synk AI assistant" });
   await expect(panel.getByRole("textbox", { name: "Message Synk AI" })).toBeVisible();
@@ -24,7 +24,7 @@ test("Synk AI panel: opens on any screen, needs a workspace, and closes with Esc
 
   // The same launcher is on the board, and a suggestion fills the message box without sending.
   await page.goto("/board");
-  await page.getByRole("button", { name: "Ask Synk AI" }).click();
+  await page.getByRole("button", { name: "Synk AI", exact: true }).click();
   const box = panel.getByRole("textbox", { name: "Message Synk AI" });
   await expect(box).toBeFocused();
   await expect(panel.getByRole("button", { name: "Send message" })).toBeDisabled();
@@ -35,6 +35,6 @@ test("Synk AI panel: opens on any screen, needs a workspace, and closes with Esc
 
   await page.keyboard.press("Escape");
   await expect(panel).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Ask Synk AI" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Synk AI", exact: true })).toBeFocused();
   expect(errors).toEqual([]);
 });
