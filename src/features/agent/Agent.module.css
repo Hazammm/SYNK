@@ -70,3 +70,6 @@
 .thinking::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: synk-spin .7s linear infinite; }
 .welcome > p { padding: 12px; border-radius: var(--r-lg); background: var(--sunken); color: var(--text); }
 @media (max-width: 760px) { .launcher { width: 32px; margin-right: 0; padding: 0; justify-content: center; border-color: transparent; background: transparent; box-shadow: none; } .launcher span { display: none; } }
+
+/* Synk AI replies rendered from Markdown. */
+.markdown { display: grid; gap: 8px; min-width: 0; }
