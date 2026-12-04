@@ -62,7 +62,7 @@
 .history span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history time { color: var(--faint); font-size: var(--t-sm); }
 
-.launcher svg { color: var(--accent-text); }
+.launcher svg { flex: 0 0 auto; }
 
 .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .pending dl div + div { border-top: 1px solid var(--border); }
