@@ -50,11 +50,17 @@
 .pending s { padding: 0 4px; border-radius: var(--r-xs); background: var(--high-soft); color: var(--high); text-decoration-color: currentColor; }
 .decision { display: flex; gap: 8px; margin-top: 12px; }
 
-.composer { display: flex; align-items: flex-end; gap: 6px; margin: 12px; padding: 6px 6px 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); transition: border-color var(--d-base) var(--ease), box-shadow var(--d-base) var(--ease); }
-.composer textarea { flex: 1; min-height: 40px; max-height: 160px; padding: 6px 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t-md); resize: none; }
+.composer { display: flex; align-items: flex-end; gap: 8px; margin: 10px 12px 12px; padding: 6px 6px 6px 16px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-sm); transition: border-color var(--d-base) var(--ease), box-shadow var(--d-base) var(--ease); }
+/* Starts as one line and grows with the text, up to about six lines. */
+.composer textarea { flex: 1; field-sizing: content; min-height: 24px; max-height: 160px; padding: 6px 0; line-height: 1.45; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t-md); resize: none; }
 .composer textarea::placeholder { color: var(--faint); }
 .composer textarea:disabled { cursor: not-allowed; }
-.composer button { min-width: 32px; min-height: 32px; padding: 0; }
+/* The composer shows one focus ring around the whole field, not a second one on the text box. */
+.composer textarea:focus-visible { outline: none; }
+.send { display: grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; margin-bottom: 1px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: pointer; transition: background var(--d-base) var(--ease), transform var(--d-fast) var(--ease); }
+.send:hover:not(:disabled) { background: var(--accent-hover); }
+.send:active:not(:disabled) { transform: scale(.94); }
+.send:disabled { background: var(--fill-strong); color: var(--faint); cursor: default; }
 
 .history { flex: 1; margin: 0; padding: 8px; overflow-y: auto; list-style: none; }
 .history button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--text); font-size: var(--t-base); text-align: left; cursor: pointer; }
@@ -62,11 +68,39 @@
 .history span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history time { color: var(--faint); font-size: var(--t-sm); }
 
-.launcher svg { color: var(--accent-text); }
+.launcher svg { flex: 0 0 auto; }
 
-.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.composer:focus-within { border-color: var(--accent-border); box-shadow: 0 0 0 4px var(--accent-soft); }
 .pending dl div + div { border-top: 1px solid var(--border); }
 .pending dd strong { padding: 0 4px; border-radius: var(--r-xs); background: var(--done-soft); color: var(--done); font-weight: 500; }
 .thinking::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: synk-spin .7s linear infinite; }
 .welcome > p { padding: 12px; border-radius: var(--r-lg); background: var(--sunken); color: var(--text); }
 @media (max-width: 760px) { .launcher { width: 32px; margin-right: 0; padding: 0; justify-content: center; border-color: transparent; background: transparent; box-shadow: none; } .launcher span { display: none; } }
+
+/* Synk AI replies rendered from Markdown. */
+.markdown { display: grid; gap: 8px; min-width: 0; }
+.markdown a.ticket { padding: 1px 5px; border-radius: var(--r-xs); background: var(--accent-soft); color: var(--accent-text); font-size: .92em; font-weight: 500; text-decoration: none; }
+.markdown p { margin: 0; white-space: normal; }
+.markdown a { padding: 0; border-radius: 0; background: none; color: var(--accent-text); font-size: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.markdown a:hover { text-decoration-thickness: 2px; }
+.markdown h1, .markdown h2, .markdown h3, .markdown h4 { margin: 4px 0 0; color: var(--text); font-weight: 600; line-height: 1.3; }
+.markdown h1 { font-size: var(--t-lg); }
+.markdown h2 { font-size: var(--t-md); }
+.markdown h3, .markdown h4 { font-size: var(--t-base); }
+.markdown ul, .markdown ol { display: grid; gap: 4px; margin: 0; padding-inline-start: 20px; }
+.markdown li::marker { color: var(--muted); }
+.markdown li > ul, .markdown li > ol { margin-top: 4px; }
+.markdown code { padding: 1px 5px; border-radius: var(--r-xs); background: var(--sunken); font-family: var(--font-mono), monospace; font-size: .88em; }
+.markdown pre { margin: 0; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--sunken); line-height: 1.45; }
+.markdown pre code { padding: 0; background: none; font-size: var(--t-sm); white-space: pre; }
+.tableWrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
+.markdown table { width: 100%; border-collapse: collapse; font-size: var(--t-sm); }
+.markdown th, .markdown td { padding: 6px 10px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; }
+.markdown th { background: var(--sunken); color: var(--muted); font-weight: 600; }
+.markdown tr:last-child td { border-bottom: 0; }
+.markdown blockquote { margin: 0; padding: 2px 0 2px 12px; border-inline-start: 3px solid var(--accent-border); color: var(--muted); }
+.markdown hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
+.markdown del { color: var(--muted); }
+.markdown li:has(> input[type="checkbox"]) { list-style: none; margin-inline-start: -20px; }
+.markdown input[type="checkbox"] { margin: 0 6px 0 0; vertical-align: -2px; accent-color: var(--accent); }
+.welcomeMark { margin-bottom: 2px; }
