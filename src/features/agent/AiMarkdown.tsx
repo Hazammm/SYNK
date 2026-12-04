@@ -12,6 +12,9 @@ const components: Components = {
   a: ({ href = "", children }) => href.startsWith("/")
     ? <Link href={href} className={href.startsWith("/tickets/") ? styles.ticket : undefined}>{children}</Link>
     : <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
+  // Pictures are shown as links, so a reply can never load an outside image (a tracking pixel) by itself.
+  img: ({ src, alt }) => typeof src === "string" && /^https?:\/\//.test(src)
+    ? <a href={src} target="_blank" rel="noopener noreferrer">{alt || "Image"}</a> : <span>{alt}</span>,
   // Wide tables scroll sideways inside the panel instead of stretching it.
   table: ({ children }) => <div className={styles.tableWrap}><table>{children}</table></div>,
 };
