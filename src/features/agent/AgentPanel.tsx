@@ -173,8 +173,8 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <form className={styles.composer} onSubmit={send}>
-        <textarea ref={field} rows={2} maxLength={4000} value={draft} disabled={busy || waiting} aria-label="Message Synk AI"
-          placeholder={waiting ? "Confirm or cancel the change above first." : "Message Synk AI… (Enter to send)"}
+        <textarea ref={field} rows={1} maxLength={4000} value={draft} disabled={busy || waiting} aria-label="Message Synk AI"
+          placeholder={waiting ? "Confirm or cancel the change above first." : "Message Synk AI"}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
         <button type="submit" className={styles.send} disabled={busy || waiting || !draft.trim()} aria-label="Send message"><ArrowUp size={17} strokeWidth={2.4} aria-hidden="true" /></button>
