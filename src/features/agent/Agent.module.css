@@ -85,3 +85,5 @@
 .markdown li::marker { color: var(--muted); }
 .markdown li > ul, .markdown li > ol { margin-top: 4px; }
 .markdown code { padding: 1px 5px; border-radius: var(--r-xs); background: var(--sunken); font-family: var(--font-mono), monospace; font-size: .88em; }
+.markdown pre { margin: 0; padding: 10px 12px; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--sunken); line-height: 1.45; }
+.markdown pre code { padding: 0; background: none; font-size: var(--t-sm); white-space: pre; }
