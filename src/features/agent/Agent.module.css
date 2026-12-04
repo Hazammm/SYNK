@@ -84,3 +84,4 @@
 .markdown ul, .markdown ol { display: grid; gap: 4px; margin: 0; padding-inline-start: 20px; }
 .markdown li::marker { color: var(--muted); }
 .markdown li > ul, .markdown li > ol { margin-top: 4px; }
+.markdown code { padding: 1px 5px; border-radius: var(--r-xs); background: var(--sunken); font-family: var(--font-mono), monospace; font-size: .88em; }
