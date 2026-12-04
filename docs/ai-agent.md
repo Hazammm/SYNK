@@ -29,6 +29,8 @@ Browser ── POST /api/ai-agent/chat ──▶ Next.js ── POST /chat ─�
 4. Each tool call goes back to Next.js with the person's token. Next.js checks the token and the person's permissions, runs the tool, and writes an `ActionLog` row.
 5. The agent returns the reply, the actions taken and any change waiting for confirmation. Next.js saves and returns them.
 
+Replies are written in Markdown (the system prompt asks for it) and the panel renders them with `react-markdown` and `remark-gfm` in `src/features/agent/AiMarkdown.tsx`: headings, lists, task lists, tables, code and links. Ticket keys such as SYN-12 become links to the ticket, except inside code. Raw HTML is dropped, pictures are shown as links rather than loaded, Synk's own links open in place and other sites open in a new tab.
+
 ## The graph
 
 `agent/synk_agent/graph.py` is a two-node loop:

@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, History, Plus, Send, Sparkles, X } from "lucide-react";
+import { ArrowUp, Check, CircleAlert, History, Plus, X } from "lucide-react";
 import { Button } from "@/components/Primitives";
 import type { WorkspaceSummary } from "@/lib/chat-types";
 import { TICKETS_CHANGED, type AgentMessage, type AgentTarget, type ChatTurn, type ConversationDetail, type ConversationSummary } from "@/lib/agent-types";
 import { HttpError, messageOf, request } from "@/lib/client-http";
 import { trackerHref } from "../tickets/ui";
 import styles from "./Agent.module.css";
+import AiMarkdown from "./AiMarkdown";
+import SynkAiMark from "@/components/SynkAiMark";
 import { useI18n } from "@/i18n/I18nProvider";
 
 const SUGGESTIONS = ["What is assigned to me?", "Create a high priority ticket called ", "Find everything about ", "Create a page called "];
-const ticketKeys = /\b([A-Z][A-Z0-9]{1,9}-[1-9]\d*)\b/;
 const remembered = (workspaceId: string) => `synk-agent-conversation:${workspaceId}`;
 const READ_ONLY_TOOLS = ["find_tickets", "search_workspace"];
 const changedTickets = (messages: AgentMessage[]) => messages.some(message => message.actions.some(action => action.ok && !READ_ONLY_TOOLS.includes(action.tool) && action.target?.type !== "doc"));
@@ -35,8 +36,8 @@ export default function AgentPanel({ launcherClassName = "" }: { launcherClassNa
   }, [open]);
   const close = () => setOpen(false);
   return <>
-    <button ref={launcher} type="button" className={`${styles.launcher} ${launcherClassName}`} aria-label={t.topbar.askAi} aria-expanded={open} aria-controls="synk-ai-panel" onClick={() => setOpen(!open)}>
-      <Sparkles size={15} aria-hidden="true" /> <span>{t.topbar.askAi}</span>
+    <button ref={launcher} type="button" className={`${styles.launcher} ${launcherClassName}`} aria-label={t.topbar.ai} aria-expanded={open} aria-controls="synk-ai-panel" onClick={() => setOpen(!open)}>
+      <SynkAiMark size={18} /> <span>{t.topbar.ai}</span>
     </button>
     {open && <Panel onClose={close} />}
   </>;
@@ -59,7 +60,7 @@ function Panel({ onClose }: { onClose: () => void }) {
 
   return <aside id="synk-ai-panel" className={styles.panel} aria-label="Synk AI assistant" onKeyDown={event => { if (event.key === "Escape") onClose(); }}>
     <header className={styles.head}>
-      <Sparkles size={18} aria-hidden="true" /><h2>Synk AI</h2>
+      <SynkAiMark size={22} /><h2>Synk AI</h2>
       {workspaces && workspaces.length > 1 && <select aria-label="Workspace" value={workspaceId} onChange={event => choose(event.target.value)}>
         {workspaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select>}
@@ -100,16 +101,19 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
     } finally { setLoading(false); }
   }
 
+  const sentWhileOpening = useRef(false);
   // On opening: list this workspace's conversations and return to the last one.
   useEffect(() => {
     const controller = new AbortController();
+    sentWhileOpening.current = false;
     const saved = window.localStorage.getItem(remembered(workspaceId));
     Promise.all([
       request<{ conversations: ConversationSummary[] }>(`/api/ai-agent/conversations?workspaceId=${workspaceId}`, { signal: controller.signal }),
       saved ? request<{ conversation: ConversationDetail }>(`/api/ai-agent/conversations/${saved}`, { signal: controller.signal }).catch(() => null) : null,
     ]).then(([list, last]) => {
-      setConversations(list.conversations);
-      setConversation(last?.conversation ?? null);
+      // A message sent before this finished already set the conversation: keep it, and add the older ones around it.
+      if (sentWhileOpening.current) setConversations(current => [...current, ...list.conversations.filter(item => !current.some(known => known.id === item.id))]);
+      else { setConversations(list.conversations); setConversation(last?.conversation ?? null); }
     }).catch(error => { if (!controller.signal.aborted) setError(messageOf(error)); })
       .finally(() => { if (!controller.signal.aborted) { setLoading(false); field.current?.focus(); } });
     return () => controller.abort();
@@ -128,6 +132,7 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
     if (changedTickets(turn.messages)) window.dispatchEvent(new Event(TICKETS_CHANGED));
   }
   async function post(body: object) {
+    sentWhileOpening.current = true;
     setBusy(true); setError("");
     try {
       apply(await request<ChatTurn>("/api/ai-agent/chat", { method: "POST", body: JSON.stringify(body) }));
@@ -158,6 +163,7 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
       <div ref={log} className={styles.log} role="log" aria-live="polite" aria-label="Conversation">
         {loading && <p role="status" className={styles.note}>Loading…</p>}
         {!loading && !conversation && !sending && <div className={styles.welcome}>
+          <SynkAiMark size={40} className={styles.welcomeMark} />
           <p>Ask me to create or update tickets, write pages, or find anything in this workspace. I can only do what you are allowed to do, and I ask before changing an existing ticket.</p>
           <ul>{SUGGESTIONS.map(text => <li key={text}><button type="button" onClick={() => { setDraft(text); field.current?.focus(); }}>{text}</button></li>)}</ul>
         </div>}
@@ -167,27 +173,21 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
       </div>
       {error && <p role="alert" className={styles.error}>{error}</p>}
       <form className={styles.composer} onSubmit={send}>
-        <textarea ref={field} rows={2} maxLength={4000} value={draft} disabled={busy || waiting} aria-label="Message Synk AI"
-          placeholder={waiting ? "Confirm or cancel the change above first." : "Ask Synk AI… (Enter to send)"}
+        <textarea ref={field} rows={1} maxLength={4000} value={draft} disabled={busy || waiting} aria-label="Message Synk AI"
+          placeholder={waiting ? "Confirm or cancel the change above first." : "Message Synk AI"}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
-        <Button variant="primary" disabled={busy || waiting || !draft.trim()} aria-label="Send message"><Send size={15} /></Button>
+        <button type="submit" className={styles.send} disabled={busy || waiting || !draft.trim()} aria-label="Send message"><ArrowUp size={17} strokeWidth={2.4} aria-hidden="true" /></button>
       </form>
     </>}
   </>;
-}
-
-// Ticket keys in a reply open the ticket on its board.
-function withTicketLinks(text: string, workspaceId: string) {
-  return text.split(ticketKeys).map((part, index) => index % 2
-    ? <Link key={index} href={`/tickets/${encodeURIComponent(part)}?workspaceId=${encodeURIComponent(workspaceId)}`}>{part}</Link> : part);
 }
 
 function Message({ message, workspaceId, busy, onDecide }: { message: AgentMessage; workspaceId: string; busy: boolean; onDecide: (decision: "approve" | "reject") => void }) {
   if (message.role === "USER") return <div className={styles.user}><p>{message.body}</p></div>;
   const pending = message.pending;
   return <div className={styles.assistant}>
-    <p>{withTicketLinks(message.body, workspaceId)}</p>
+    <AiMarkdown text={message.body} workspaceId={workspaceId} />
     {message.actions.length > 0 && <section className={styles.actions} aria-label="Actions taken">
       <h3>Actions taken</h3>
       <ul>{message.actions.map((action, index) => <li key={index} data-ok={action.ok}>
