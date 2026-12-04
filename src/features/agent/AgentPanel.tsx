@@ -10,6 +10,7 @@ import { HttpError, messageOf, request } from "@/lib/client-http";
 import { trackerHref } from "../tickets/ui";
 import styles from "./Agent.module.css";
 import AiMarkdown from "./AiMarkdown";
+import SynkAiMark from "@/components/SynkAiMark";
 import { useI18n } from "@/i18n/I18nProvider";
 
 const SUGGESTIONS = ["What is assigned to me?", "Create a high priority ticket called ", "Find everything about ", "Create a page called "];
@@ -36,7 +37,7 @@ export default function AgentPanel({ launcherClassName = "" }: { launcherClassNa
   const close = () => setOpen(false);
   return <>
     <button ref={launcher} type="button" className={`${styles.launcher} ${launcherClassName}`} aria-label={t.topbar.askAi} aria-expanded={open} aria-controls="synk-ai-panel" onClick={() => setOpen(!open)}>
-      <Sparkles size={15} aria-hidden="true" /> <span>{t.topbar.askAi}</span>
+      <SynkAiMark size={18} /> <span>{t.topbar.askAi}</span>
     </button>
     {open && <Panel onClose={close} />}
   </>;
