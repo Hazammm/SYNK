@@ -95,3 +95,5 @@
 .markdown blockquote { margin: 0; padding: 2px 0 2px 12px; border-inline-start: 3px solid var(--accent-border); color: var(--muted); }
 .markdown hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--border); }
 .markdown del { color: var(--muted); }
+.markdown li:has(> input[type="checkbox"]) { list-style: none; margin-inline-start: -20px; }
+.markdown input[type="checkbox"] { margin: 0 6px 0 0; vertical-align: -2px; accent-color: var(--accent); }
