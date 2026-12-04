@@ -12,7 +12,7 @@ const en = {
     ticket: "Ticket", ticketHint: "Track a piece of work",
     page: "Page", pageHint: "Write it down in Docs",
   },
-  topbar: { search: "Search {workspace}", askAi: "Ask Synk AI" },
+  topbar: { search: "Search {workspace}", ai: "Synk AI" },
   settings: {
     title: "Settings", subtitle: "Manage your account, how Synk looks, and the workspaces you belong to.",
     sections: {
@@ -41,7 +41,7 @@ const ur: Dictionary = {
     ticket: "ٹکٹ", ticketHint: "کسی کام کا حساب رکھیں",
     page: "صفحہ", pageHint: "دستاویزات میں لکھیں",
   },
-  topbar: { search: "{workspace} میں تلاش کریں", askAi: "Synk AI سے پوچھیں" },
+  topbar: { search: "{workspace} میں تلاش کریں", ai: "Synk AI" },
   settings: {
     title: "ترتیبات", subtitle: "اپنا اکاؤنٹ، Synk کی شکل، اور اپنی ورک اسپیسز کا انتظام کریں۔",
     sections: {

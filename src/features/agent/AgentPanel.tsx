@@ -36,8 +36,8 @@ export default function AgentPanel({ launcherClassName = "" }: { launcherClassNa
   }, [open]);
   const close = () => setOpen(false);
   return <>
-    <button ref={launcher} type="button" className={`${styles.launcher} ${launcherClassName}`} aria-label={t.topbar.askAi} aria-expanded={open} aria-controls="synk-ai-panel" onClick={() => setOpen(!open)}>
-      <SynkAiMark size={18} /> <span>{t.topbar.askAi}</span>
+    <button ref={launcher} type="button" className={`${styles.launcher} ${launcherClassName}`} aria-label={t.topbar.ai} aria-expanded={open} aria-controls="synk-ai-panel" onClick={() => setOpen(!open)}>
+      <SynkAiMark size={18} /> <span>{t.topbar.ai}</span>
     </button>
     {open && <Panel onClose={close} />}
   </>;
