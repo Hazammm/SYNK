@@ -75,3 +75,5 @@
 .markdown { display: grid; gap: 8px; min-width: 0; }
 .markdown a.ticket { padding: 1px 5px; border-radius: var(--r-xs); background: var(--accent-soft); color: var(--accent-text); font-size: .92em; font-weight: 500; text-decoration: none; }
 .markdown p { margin: 0; white-space: normal; }
+.markdown a { padding: 0; border-radius: 0; background: none; color: var(--accent-text); font-size: inherit; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.markdown a:hover { text-decoration-thickness: 2px; }
