@@ -951,3 +951,19 @@ test("every language has the same words as English, and Urdu reads right to left
   assert.equal(format(dictionaries.ur.topbar.search, { workspace: "Acme" }), "Acme میں تلاش کریں");
   assert.equal(isLocale("fr"), false);
 });
+
+test("ticket keys in a Synk AI reply become links, but not inside code or existing links", async () => {
+  const { remarkTicketLinks, ticketHref } = await import("../src/features/agent/ticket-links");
+  type Node = { type: string; value?: string; url?: string; children?: Node[] };
+  const tree: Node = { type: "root", children: [
+    { type: "paragraph", children: [{ type: "text", value: "Moved SYN-12 and ABC-3 to Done." }] },
+    { type: "paragraph", children: [{ type: "inlineCode", value: "SYN-99" }, { type: "link", url: "/x", children: [{ type: "text", value: "SYN-7" }] }] },
+  ] };
+  remarkTicketLinks({ workspaceId: "w1" })(tree);
+  const first = tree.children![0].children!;
+  assert.deepEqual(first.map(node => node.type), ["text", "link", "text", "link", "text"]);
+  assert.equal(first[1].url, ticketHref("SYN-12", "w1"));
+  assert.equal(first[1].url, "/tickets/SYN-12?workspaceId=w1");
+  assert.deepEqual(tree.children![1].children!.map(node => node.type), ["inlineCode", "link"]);
+  assert.equal(tree.children![1].children![1].children![0].value, "SYN-7"); // untouched
+});
