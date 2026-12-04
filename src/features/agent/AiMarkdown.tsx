@@ -20,9 +20,9 @@ const components: Components = {
 };
 
 // Renders a Synk AI reply as Markdown: headings, lists, tables, code and links.
-// react-markdown builds React elements and never injects raw HTML from the reply.
+// react-markdown builds React elements; raw HTML in a reply is dropped, never shown or run.
 export default function AiMarkdown({ text, workspaceId }: { text: string; workspaceId: string }) {
   return <div className={styles.markdown}>
-    <ReactMarkdown remarkPlugins={[remarkGfm, [remarkTicketLinks, { workspaceId }]]} components={components}>{text}</ReactMarkdown>
+    <ReactMarkdown remarkPlugins={[remarkGfm, [remarkTicketLinks, { workspaceId }]]} components={components} skipHtml>{text}</ReactMarkdown>
   </div>;
 }
