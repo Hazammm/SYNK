@@ -34,7 +34,7 @@ export async function appDirectory(): Promise<DirectoryApp[]> {
     { id: "email-in", name: "Email into a channel", description: "Give a channel an email address; emails sent to it are posted there.", ready: Boolean(inboundEmailDomain()), where: "Channel settings, then Email address." },
     { id: "sso", name: "Single sign-on (OIDC)", description: "Sign in with your company's identity provider, such as Okta, Microsoft Entra ID or Auth0.", ready: oidcEnabled(), where: "The sign-in page." },
     { id: "scim", name: "SCIM provisioning", description: "Let your identity provider add, update and remove members.", ready: true, where: "Settings, then Workspace admin." },
-    { id: "ai", name: "Synk AI", description: "Create and update tickets, write pages, search, and summarise channels, with your permissions.", ready: ai, where: "Ask Synk AI in the top bar." },
+    { id: "ai", name: "Synk AI", description: "Create and update tickets, write pages, search, and summarise channels, with your permissions.", ready: ai, where: "Synk AI in the top bar." },
     { id: "email", name: "Email", description: "Invitations, password resets and emails about mentions you missed.", ready: mailReady(), where: "Settings, then Notifications." },
     { id: "install", name: "Desktop and phone app", description: "Install Synk from your browser to open it in its own window, from your dock or home screen.", ready: true, where: "Your browser's Install or Add to Home Screen option." },
   ];
