@@ -54,6 +54,8 @@
 .composer textarea { flex: 1; min-height: 40px; max-height: 160px; padding: 6px 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t-md); resize: none; }
 .composer textarea::placeholder { color: var(--faint); }
 .composer textarea:disabled { cursor: not-allowed; }
+/* The composer shows one focus ring around the whole field, not a second one on the text box. */
+.composer textarea:focus-visible { outline: none; }
 .composer button { min-width: 32px; min-height: 32px; padding: 0; }
 
 .history { flex: 1; margin: 0; padding: 8px; overflow-y: auto; list-style: none; }
