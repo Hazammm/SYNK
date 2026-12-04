@@ -50,7 +50,7 @@
 .pending s { padding: 0 4px; border-radius: var(--r-xs); background: var(--high-soft); color: var(--high); text-decoration-color: currentColor; }
 .decision { display: flex; gap: 8px; margin-top: 12px; }
 
-.composer { display: flex; align-items: flex-end; gap: 6px; margin: 12px; padding: 6px 6px 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--r-lg); background: var(--surface); transition: border-color var(--d-base) var(--ease), box-shadow var(--d-base) var(--ease); }
+.composer { display: flex; align-items: flex-end; gap: 8px; margin: 10px 12px 12px; padding: 6px 6px 6px 16px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-sm); transition: border-color var(--d-base) var(--ease), box-shadow var(--d-base) var(--ease); }
 .composer textarea { flex: 1; min-height: 40px; max-height: 160px; padding: 6px 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--t-md); resize: none; }
 .composer textarea::placeholder { color: var(--faint); }
 .composer textarea:disabled { cursor: not-allowed; }
@@ -66,7 +66,7 @@
 
 .launcher svg { flex: 0 0 auto; }
 
-.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.composer:focus-within { border-color: var(--accent-border); box-shadow: 0 0 0 4px var(--accent-soft); }
 .pending dl div + div { border-top: 1px solid var(--border); }
 .pending dd strong { padding: 0 4px; border-radius: var(--r-xs); background: var(--done-soft); color: var(--done); font-weight: 500; }
 .thinking::before { content: ""; width: 12px; height: 12px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: synk-spin .7s linear infinite; }
