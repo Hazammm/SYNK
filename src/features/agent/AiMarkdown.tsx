@@ -12,6 +12,8 @@ const components: Components = {
   a: ({ href = "", children }) => href.startsWith("/")
     ? <Link href={href} className={href.startsWith("/tickets/") ? styles.ticket : undefined}>{children}</Link>
     : <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>,
+  // Wide tables scroll sideways inside the panel instead of stretching it.
+  table: ({ children }) => <div className={styles.tableWrap}><table>{children}</table></div>,
 };
 
 // Renders a Synk AI reply as Markdown: headings, lists, tables, code and links.
