@@ -1,4 +1,5 @@
-import { Check, Clock3, FileText, Hash, KanbanSquare, LayoutDashboard, MessageCircle, Search, Sparkles } from "lucide-react";
+import { Check, Clock3, FileText, Hash, KanbanSquare, LayoutDashboard, MessageCircle, Search } from "lucide-react";
+import SynkAiMark from "./SynkAiMark";
 import { LogoMark } from "./Logo";
 import styles from "./ProductPeek.module.css";
 
@@ -21,7 +22,7 @@ export function RecordStory() {
         <p className={styles.row}><span className={styles.status}><i />In Progress</span><Face hue={0}>DA</Face></p>
       </div>
       <div className={`${styles.piece} ${styles.confirm}`}>
-        <p className={styles.label}><Sparkles size={13} /> Synk AI wants to change SYN-128</p>
+        <p className={styles.label}><SynkAiMark size={14} /> Synk AI wants to change SYN-128</p>
         <dl><div><dt>Status</dt><dd><s>In Progress</s> → <strong>Review</strong></dd></div><div><dt>Assignee</dt><dd><s>Daniyal</s> → <strong>Maya</strong></dd></div></dl>
         <p className={styles.buttons}><span className={styles.primary}>Confirm</span><span className={styles.secondary}>Cancel</span></p>
       </div>
@@ -69,7 +70,7 @@ export function BoardWindow() {
         <p className={styles.navItem}><Hash size={13} /> development</p>
       </div>
       <div className={styles.pane}>
-        <div className={styles.top}><span className={styles.find}><Search size={12} /> Search tickets, pages and messages</span><span className={styles.ai}><Sparkles size={12} /> Synk AI</span></div>
+        <div className={styles.top}><span className={styles.find}><Search size={12} /> Search tickets, pages and messages</span><span className={styles.ai}><SynkAiMark size={13} /> Synk AI</span></div>
         <div className={styles.head}><b>Board</b><span>Sprint 4 · 6 days left</span><span className={styles.progress}><i /></span><span>5 of 8 done</span></div>
         <div className={styles.columns}>
           {COLUMNS.map(column => <div key={column.name} className={styles.column}>
