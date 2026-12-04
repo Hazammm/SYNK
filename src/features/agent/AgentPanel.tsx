@@ -9,10 +9,10 @@ import { TICKETS_CHANGED, type AgentMessage, type AgentTarget, type ChatTurn, ty
 import { HttpError, messageOf, request } from "@/lib/client-http";
 import { trackerHref } from "../tickets/ui";
 import styles from "./Agent.module.css";
+import AiMarkdown from "./AiMarkdown";
 import { useI18n } from "@/i18n/I18nProvider";
 
 const SUGGESTIONS = ["What is assigned to me?", "Create a high priority ticket called ", "Find everything about ", "Create a page called "];
-const ticketKeys = /\b([A-Z][A-Z0-9]{1,9}-[1-9]\d*)\b/;
 const remembered = (workspaceId: string) => `synk-agent-conversation:${workspaceId}`;
 const READ_ONLY_TOOLS = ["find_tickets", "search_workspace"];
 const changedTickets = (messages: AgentMessage[]) => messages.some(message => message.actions.some(action => action.ok && !READ_ONLY_TOOLS.includes(action.tool) && action.target?.type !== "doc"));
@@ -177,17 +177,11 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
   </>;
 }
 
-// Ticket keys in a reply open the ticket on its board.
-function withTicketLinks(text: string, workspaceId: string) {
-  return text.split(ticketKeys).map((part, index) => index % 2
-    ? <Link key={index} href={`/tickets/${encodeURIComponent(part)}?workspaceId=${encodeURIComponent(workspaceId)}`}>{part}</Link> : part);
-}
-
 function Message({ message, workspaceId, busy, onDecide }: { message: AgentMessage; workspaceId: string; busy: boolean; onDecide: (decision: "approve" | "reject") => void }) {
   if (message.role === "USER") return <div className={styles.user}><p>{message.body}</p></div>;
   const pending = message.pending;
   return <div className={styles.assistant}>
-    <p>{withTicketLinks(message.body, workspaceId)}</p>
+    <AiMarkdown text={message.body} workspaceId={workspaceId} />
     {message.actions.length > 0 && <section className={styles.actions} aria-label="Actions taken">
       <h3>Actions taken</h3>
       <ul>{message.actions.map((action, index) => <li key={index} data-ok={action.ok}>
