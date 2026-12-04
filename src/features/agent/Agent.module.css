@@ -74,3 +74,4 @@
 /* Synk AI replies rendered from Markdown. */
 .markdown { display: grid; gap: 8px; min-width: 0; }
 .markdown a.ticket { padding: 1px 5px; border-radius: var(--r-xs); background: var(--accent-soft); color: var(--accent-text); font-size: .92em; font-weight: 500; text-decoration: none; }
+.markdown p { margin: 0; white-space: normal; }
