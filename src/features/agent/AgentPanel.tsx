@@ -101,16 +101,19 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
     } finally { setLoading(false); }
   }
 
+  const sentWhileOpening = useRef(false);
   // On opening: list this workspace's conversations and return to the last one.
   useEffect(() => {
     const controller = new AbortController();
+    sentWhileOpening.current = false;
     const saved = window.localStorage.getItem(remembered(workspaceId));
     Promise.all([
       request<{ conversations: ConversationSummary[] }>(`/api/ai-agent/conversations?workspaceId=${workspaceId}`, { signal: controller.signal }),
       saved ? request<{ conversation: ConversationDetail }>(`/api/ai-agent/conversations/${saved}`, { signal: controller.signal }).catch(() => null) : null,
     ]).then(([list, last]) => {
-      setConversations(list.conversations);
-      setConversation(last?.conversation ?? null);
+      // A message sent before this finished already set the conversation: keep it, and add the older ones around it.
+      if (sentWhileOpening.current) setConversations(current => [...current, ...list.conversations.filter(item => !current.some(known => known.id === item.id))]);
+      else { setConversations(list.conversations); setConversation(last?.conversation ?? null); }
     }).catch(error => { if (!controller.signal.aborted) setError(messageOf(error)); })
       .finally(() => { if (!controller.signal.aborted) { setLoading(false); field.current?.focus(); } });
     return () => controller.abort();
@@ -129,6 +132,7 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
     if (changedTickets(turn.messages)) window.dispatchEvent(new Event(TICKETS_CHANGED));
   }
   async function post(body: object) {
+    sentWhileOpening.current = true;
     setBusy(true); setError("");
     try {
       apply(await request<ChatTurn>("/api/ai-agent/chat", { method: "POST", body: JSON.stringify(body) }));
