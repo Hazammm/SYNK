@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, CircleAlert, History, Plus, Send, X } from "lucide-react";
+import { ArrowUp, Check, CircleAlert, History, Plus, X } from "lucide-react";
 import { Button } from "@/components/Primitives";
 import type { WorkspaceSummary } from "@/lib/chat-types";
 import { TICKETS_CHANGED, type AgentMessage, type AgentTarget, type ChatTurn, type ConversationDetail, type ConversationSummary } from "@/lib/agent-types";
@@ -177,7 +177,7 @@ function Conversation({ workspaceId }: { workspaceId: string }) {
           placeholder={waiting ? "Confirm or cancel the change above first." : "Message Synk AI… (Enter to send)"}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} />
-        <Button variant="primary" disabled={busy || waiting || !draft.trim()} aria-label="Send message"><Send size={15} /></Button>
+        <button type="submit" className={styles.send} disabled={busy || waiting || !draft.trim()} aria-label="Send message"><ArrowUp size={17} strokeWidth={2.4} aria-hidden="true" /></button>
       </form>
     </>}
   </>;
