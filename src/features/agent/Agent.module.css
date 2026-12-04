@@ -56,7 +56,10 @@
 .composer textarea:disabled { cursor: not-allowed; }
 /* The composer shows one focus ring around the whole field, not a second one on the text box. */
 .composer textarea:focus-visible { outline: none; }
-.composer button { min-width: 32px; min-height: 32px; padding: 0; }
+.send { display: grid; place-items: center; flex: 0 0 auto; width: 32px; height: 32px; margin-bottom: 1px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: pointer; transition: background var(--d-base) var(--ease), transform var(--d-fast) var(--ease); }
+.send:hover:not(:disabled) { background: var(--accent-hover); }
+.send:active:not(:disabled) { transform: scale(.94); }
+.send:disabled { background: var(--fill-strong); color: var(--faint); cursor: default; }
 
 .history { flex: 1; margin: 0; padding: 8px; overflow-y: auto; list-style: none; }
 .history button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--text); font-size: var(--t-base); text-align: left; cursor: pointer; }
