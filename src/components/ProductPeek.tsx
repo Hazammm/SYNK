@@ -69,7 +69,7 @@ export function BoardWindow() {
         <p className={styles.navItem}><Hash size={13} /> development</p>
       </div>
       <div className={styles.pane}>
-        <div className={styles.top}><span className={styles.find}><Search size={12} /> Search tickets, pages and messages</span><span className={styles.ai}><Sparkles size={12} /> Ask Synk AI</span></div>
+        <div className={styles.top}><span className={styles.find}><Search size={12} /> Search tickets, pages and messages</span><span className={styles.ai}><Sparkles size={12} /> Synk AI</span></div>
         <div className={styles.head}><b>Board</b><span>Sprint 4 · 6 days left</span><span className={styles.progress}><i /></span><span>5 of 8 done</span></div>
         <div className={styles.columns}>
           {COLUMNS.map(column => <div key={column.name} className={styles.column}>
