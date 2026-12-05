@@ -1,3 +1,5 @@
+import { isIP } from "node:net";
+
 const normalize = (address: string) => address.trim().replace(/^::ffff:/i, "");
 
 /** Parses the comma-separated TRUSTED_PROXY_IPS setting. */
@@ -19,4 +21,15 @@ export function resolveClientIp(socketAddress: string | undefined, forwardedFor:
   if (!trustedProxies.has(direct)) return direct;
   const chain = [forwardedFor ?? []].flat().join(",").split(",").map(normalize).filter(Boolean);
   return chain.findLast(address => !trustedProxies.has(address)) ?? direct;
+}
+
+/**
+ * The client address from a header set by the platform's edge proxy (CLIENT_IP_HEADER, for example
+ * x-real-ip on Railway, cf-connecting-ip on Cloudflare, fly-client-ip on Fly.io). Only safe when every
+ * request reaches the app through that proxy, because the proxy overwrites the header. Anything that is
+ * not a single valid IP address is ignored, so the caller falls back to the connection's address.
+ */
+export function clientIpFromHeader(value: string | string[] | undefined) {
+  const address = normalize([value ?? ""].flat()[0] ?? "");
+  return isIP(address) ? address : null;
 }
