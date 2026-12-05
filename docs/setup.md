@@ -250,6 +250,8 @@ Variables on **agent**: `AI_SERVICE_SECRET` (random, 48 or more characters), `GO
 
 Every push to `main` redeploys both services, and migrations run before the new version takes traffic. Secrets are entered in the Railway dashboard, never committed.
 
+The database is backed up every night by a fourth service, **db-backup**, which saves a compressed copy to the `synk-backups` bucket and keeps 14. How it works and how to restore a backup: [ops/db-backup/README.md](../ops/db-backup/README.md).
+
 For sign-in on the live site, register these callback URLs. GitHub and Bitbucket allow one callback per app, so use separate apps for local development and production.
 
 | Provider | Callback URL |
