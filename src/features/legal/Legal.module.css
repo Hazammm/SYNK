@@ -9,7 +9,7 @@
 .body h1 { margin: 0 0 4px; font-size: clamp(28px, 4vw, 36px); letter-spacing: -0.02em; }
 .updated { margin: 0 0 32px; color: var(--muted); font-size: var(--t-sm); }
 .body h2 { margin: 32px 0 8px; font-size: var(--t-lg); }
-.body p, .body ul { margin: 0 0 12px; color: var(--text-2, var(--text)); }
+.body p, .body ul { margin: 0 0 12px; color: var(--text); }
 .body ul { padding-inline-start: 22px; }
 .body li + li { margin-top: 6px; }
 .body a { color: var(--accent-text); text-underline-offset: 2px; }
