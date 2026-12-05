@@ -14,7 +14,7 @@
 [![Accessibility: WCAG 2.2 AA target](https://img.shields.io/badge/accessibility-WCAG%202.2%20AA%20target-17785f.svg)](docs/design/design-system.md#interaction-and-accessibility-rules)
 [![Release](https://img.shields.io/github/v/release/Hazammm/SYNK?color=17785f)](https://github.com/Hazammm/SYNK/releases/latest)
 
-**Live:** [web-production-5b02637c.up.railway.app](https://web-production-5b02637c.up.railway.app) · **Latest release:** [Synk v1.0.0](https://github.com/Hazammm/SYNK/releases/tag/v1.0.0) · [Privacy](https://web-production-5b02637c.up.railway.app/privacy) · [Terms](https://web-production-5b02637c.up.railway.app/terms)
+**Live:** [www.synkai.up/](https://synkai.up.railway.app/) · **Latest release:** [Synk v1.0.0](https://github.com/Hazammm/SYNK/releases/tag/v1.0.0) · [Privacy](https://synkai.up.railway.app/privacy) · [Terms](https://synkai.up.railway.app/terms)
 
 ## Abstract
 
