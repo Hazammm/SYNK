@@ -230,7 +230,7 @@ The live site, [synkai.up.railway.app](https://synkai.up.railway.app), runs on [
 | Service | Source | Settings |
 |---|---|---|
 | **Postgres** | Railway's PostgreSQL template | Nothing to set |
-| **web** | This repository, `main` branch | Build `npm run build`; pre-deploy `npx prisma migrate deploy`; start `npm start`; health check `/`; a volume at `/app/.uploads` for files; public domain on port 3000 |
+| **web** | This repository, `main` branch | Build `npm run build`; pre-deploy `npx prisma migrate deploy`; start `npm start`; health check `/api/health`; a volume at `/app/.uploads` for files; public domain on port 3000 |
 | **agent** | This repository, root directory `/agent` | Start `uvicorn synk_agent.api:create_app --factory --host 0.0.0.0 --port 8000`; health check `/health`; a volume at `/data`; no public domain |
 
 Variables on **web**:
@@ -250,6 +250,8 @@ Variables on **web**:
 Variables on **agent**: `AI_SERVICE_SECRET` (random, 48 or more characters), `GOOGLE_API_KEY`, `LLM_MODEL`, `NEXTJS_API_URL=http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`, `AGENT_DATA_DIR=/data`, `PORT=8000` (Railway's health check uses it), and `RAILWAY_RUN_UID=0` so the agent can write to its volume.
 
 Every push to `main` redeploys both services, and migrations run before the new version takes traffic. Secrets are entered in the Railway dashboard, never committed.
+
+**Monitoring.** `/api/health` answers `{"status":"ok"}` only when the server can reach the database (503 otherwise); Railway uses it to decide when a new version can take traffic. The **Uptime** GitHub Actions workflow calls it, and loads the sign-in page, every 15 minutes, retrying three times; a failed run emails the repository owner. Turn on email alerts for crashed and failed deployments in Railway under **Account** → **Notifications**.
 
 The database is backed up every night by a fourth service, **db-backup**, which saves a compressed copy to the `synk-backups` bucket and keeps 14. How it works and how to restore a backup: [ops/db-backup/README.md](../ops/db-backup/README.md).
 
