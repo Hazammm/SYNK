@@ -92,6 +92,7 @@ export default function AuthPage({
         Continue with {provider.name}
       </button>)}
       <p className={styles.switch}>New to Synk? <Link href="/create-workspace">Create a workspace</Link></p>
+      <p className={styles.legal}>By continuing you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy policy</Link>.</p>
       {inviteToken && <p className={styles.secure}>Sign in with the invited email to join this workspace.</p>}
     </section><AuthAside />
   </main>;
