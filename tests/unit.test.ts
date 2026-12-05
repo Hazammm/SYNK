@@ -21,7 +21,7 @@ import {
   resetPasswordSchema,
 } from "../src/lib/validation";
 import { assertSameOrigin, readJson } from "../src/lib/http";
-import { parseTrustedProxies, resolveClientIp } from "../src/lib/client-ip";
+import { clientIpFromHeader, parseTrustedProxies, resolveClientIp } from "../src/lib/client-ip";
 import { burndown, percent, sprintDays } from "../src/features/reports/calc";
 import { toCsv } from "../src/lib/csv";
 import { AGENT_TOKEN_TTL_MS, mintAgentToken, verifyAgentToken } from "../src/lib/agent-token";
@@ -966,4 +966,12 @@ test("ticket keys in a Synk AI reply become links, but not inside code or existi
   assert.equal(first[1].url, "/tickets/SYN-12?workspaceId=w1");
   assert.deepEqual(tree.children![1].children!.map(node => node.type), ["inlineCode", "link"]);
   assert.equal(tree.children![1].children![1].children![0].value, "SYN-7"); // untouched
+});
+
+test("behind a platform proxy, the client address comes from its header, and anything else is ignored", () => {
+  assert.equal(clientIpFromHeader("203.0.113.9"), "203.0.113.9");
+  assert.equal(clientIpFromHeader(" 2001:db8::7 "), "2001:db8::7");
+  assert.equal(clientIpFromHeader("::ffff:198.51.100.4"), "198.51.100.4");
+  assert.equal(clientIpFromHeader(["203.0.113.9", "6.6.6.6"]), "203.0.113.9");
+  for (const bad of [undefined, "", "unknown", "1.2.3.4, 5.6.7.8", "<script>", "999.1.1.1"]) assert.equal(clientIpFromHeader(bad), null);
 });

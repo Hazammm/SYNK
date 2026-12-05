@@ -1,6 +1,6 @@
 import { loadEnvConfig } from "@next/env";
 import { createServer } from "node:http";
-import { parseTrustedProxies, resolveClientIp } from "./src/lib/client-ip";
+import { clientIpFromHeader, parseTrustedProxies, resolveClientIp } from "./src/lib/client-ip";
 import { assertMailerConfigured } from "./src/lib/mailer";
 
 const dev = process.argv.includes("--dev");
@@ -15,6 +15,8 @@ async function main() {
   if (!dev) assertMailerConfigured();
   if (process.env.NEXTAUTH_SECRET!.length < 32) throw new Error("NEXTAUTH_SECRET must contain at least 32 characters.");
   const trustedProxies = parseTrustedProxies(process.env.TRUSTED_PROXY_IPS);
+  // Behind a platform proxy with no fixed address (Railway, Cloudflare, Fly.io), its client-address header.
+  const clientIpHeader = process.env.CLIENT_IP_HEADER?.trim().toLowerCase() || null;
   const { default: next } = await import("next");
   const port = Number(process.env.PORT ?? 3000);
   const hostname = process.env.HOSTNAME_BIND ?? "0.0.0.0";
@@ -24,7 +26,8 @@ async function main() {
   const handler = app.getRequestHandler();
   const server = createServer((req, res) => {
     // Overwrite rather than trust a header supplied by a remote client.
-    req.headers["x-synk-client-ip"] = resolveClientIp(req.socket.remoteAddress, req.headers["x-forwarded-for"], trustedProxies);
+    req.headers["x-synk-client-ip"] = (clientIpHeader && clientIpFromHeader(req.headers[clientIpHeader]))
+      || resolveClientIp(req.socket.remoteAddress, req.headers["x-forwarded-for"], trustedProxies);
     void handler(req, res);
   });
   const io = attachRealtime(server);

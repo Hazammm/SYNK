@@ -219,7 +219,7 @@ npm start
 
 - **Use the custom Node server, not `next start`.** `npm start` runs `server.ts`, which hosts Next.js and Socket.IO in one process and shares the permission layer between them.
 - **Hosting.** Use a persistent Node host with PostgreSQL and HTTPS. The reverse proxy must forward WebSocket upgrades. A serverless-only deployment cannot run the custom socket server.
-- **Proxies.** Set `TRUSTED_PROXY_IPS` to the exact addresses of your reverse proxies, so rate limits apply to each client. Each proxy must append to `X-Forwarded-For`. The header is ignored on connections from any other address.
+- **Proxies.** Set `TRUSTED_PROXY_IPS` to the exact addresses of your reverse proxies, so rate limits apply to each client. Each proxy must append to `X-Forwarded-For`. The header is ignored on connections from any other address. On a platform whose proxy has no fixed address, set `CLIENT_IP_HEADER` to the header it writes the client address into instead: `x-real-ip` on Railway, `cf-connecting-ip` on Cloudflare, `fly-client-ip` on Fly.io. Only do this when every request reaches the app through that proxy, since it overwrites the header; values that are not a single IP address are ignored.
 - **Required settings.** The server refuses to start without `DATABASE_URL`, `NEXTAUTH_URL`, a `NEXTAUTH_SECRET` of at least 32 characters, and email settings. Keep all secrets in environment variables.
 - **Security headers.** The app sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`. It does not set Content-Security-Policy or Strict-Transport-Security.
 
@@ -241,6 +241,7 @@ Variables on **web**:
 | `NEXTAUTH_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` (follows the domain if it is renamed) |
 | `NEXTAUTH_SECRET` | A random value of 48 or more characters, set in the dashboard |
 | `PORT`, `HOSTNAME_BIND` | `3000` and `::` |
+| `CLIENT_IP_HEADER` | `x-real-ip`, so rate limits apply to each visitor rather than to Railway's proxy |
 | `AI_SERVICE_URL` | `http://${{agent.RAILWAY_PRIVATE_DOMAIN}}:8000` |
 | `AI_SERVICE_SECRET` | `${{agent.AI_SERVICE_SECRET}}` |
 | `MAILTRAP_*`, `MAIL_FROM` | Your Mailtrap settings, set in the dashboard |
