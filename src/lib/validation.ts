@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// In the browser, never let zod probe for eval: the page's Content-Security-Policy forbids it, and even the
+// caught probe is reported as a violation. The server keeps zod's faster compiled parsers.
+if (typeof window !== "undefined") z.config({ jitless: true });
+
 export const idSchema = z.string().min(1).max(100).regex(/^[a-zA-Z0-9_-]+$/, "Invalid identifier.");
 export const emailSchema = z.string().trim().toLowerCase().email().max(254);
 // bcrypt only uses the first 72 bytes, so the limit is on UTF-8 bytes, not characters.
