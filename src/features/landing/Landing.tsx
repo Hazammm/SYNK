@@ -119,6 +119,8 @@ export default function Landing() {
           <Link href="/login">Sign in</Link>
           <Link href="/create-workspace">Create a workspace</Link>
           <a href="https://github.com/Hazammm/SYNK" rel="noreferrer">Source on GitHub</a>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/terms">Terms</Link>
         </nav>
       </footer>
     </div>
