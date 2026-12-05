@@ -1,0 +1,16 @@
+/* Privacy policy and terms: one readable column, set like a document. */
+.page { min-height: 100dvh; background: var(--bg); color: var(--text); }
+.top, .body, .footer { width: min(100% - 48px, 720px); margin-inline: auto; }
+.top { display: flex; align-items: center; justify-content: space-between; padding: 24px 0; }
+.top nav, .footer { display: flex; flex-wrap: wrap; gap: 20px; }
+.top nav a, .footer a { color: var(--muted); font-size: var(--t-base); text-decoration: none; }
+.top nav a:hover, .footer a:hover { color: var(--text); }
+.body { padding: 24px 0 48px; line-height: 1.65; }
+.body h1 { margin: 0 0 4px; font-size: clamp(28px, 4vw, 36px); letter-spacing: -0.02em; }
+.updated { margin: 0 0 32px; color: var(--muted); font-size: var(--t-sm); }
+.body h2 { margin: 32px 0 8px; font-size: var(--t-lg); }
+.body p, .body ul { margin: 0 0 12px; color: var(--text); }
+.body ul { padding-inline-start: 22px; }
+.body li + li { margin-top: 6px; }
+.body a { color: var(--accent-text); text-underline-offset: 2px; }
+.footer { padding: 24px 0 40px; border-top: 1px solid var(--border); }
