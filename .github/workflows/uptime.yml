@@ -1,0 +1,30 @@
+name: Uptime
+
+# Checks the live site every 15 minutes. A failed run is the alert: GitHub emails the repository owner.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://synkai.up.railway.app
+    steps:
+      - name: Health check (server and database)
+        run: |
+          # Three tries a minute apart, so one slow request or a deploy in progress does not raise an alert.
+          for attempt in 1 2 3; do
+            if curl --fail --silent --show-error --max-time 20 "$SITE/api/health" | grep -q '"status":"ok"'; then
+              echo "Healthy on attempt $attempt."; exit 0
+            fi
+            echo "Attempt $attempt failed."; sleep 60
+          done
+          echo "::error::$SITE/api/health is not healthy."; exit 1
+      - name: Sign-in page loads
+        run: curl --fail --silent --show-error --max-time 20 --output /dev/null "$SITE/login"
