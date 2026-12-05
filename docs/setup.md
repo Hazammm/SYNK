@@ -223,6 +223,43 @@ npm start
 - **Required settings.** The server refuses to start without `DATABASE_URL`, `NEXTAUTH_URL`, a `NEXTAUTH_SECRET` of at least 32 characters, and email settings. Keep all secrets in environment variables.
 - **Security headers.** The app sets `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`. It does not set Content-Security-Policy or Strict-Transport-Security.
 
+### Deploying to Railway
+
+The live site, [synkai.up.railway.app](https://synkai.up.railway.app), runs on [Railway](https://railway.com) as three services in one project:
+
+| Service | Source | Settings |
+|---|---|---|
+| **Postgres** | Railway's PostgreSQL template | Nothing to set |
+| **web** | This repository, `main` branch | Build `npm run build`; pre-deploy `npx prisma migrate deploy`; start `npm start`; health check `/`; a volume at `/app/.uploads` for files; public domain on port 3000 |
+| **agent** | This repository, root directory `/agent` | Start `uvicorn synk_agent.api:create_app --factory --host 0.0.0.0 --port 8000`; health check `/health`; a volume at `/data`; no public domain |
+
+Variables on **web**:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` |
+| `NEXTAUTH_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}` (follows the domain if it is renamed) |
+| `NEXTAUTH_SECRET` | A random value of 48 or more characters, set in the dashboard |
+| `PORT`, `HOSTNAME_BIND` | `3000` and `::` |
+| `AI_SERVICE_URL` | `http://${{agent.RAILWAY_PRIVATE_DOMAIN}}:8000` |
+| `AI_SERVICE_SECRET` | `${{agent.AI_SERVICE_SECRET}}` |
+| `MAILTRAP_*`, `MAIL_FROM` | Your Mailtrap settings, set in the dashboard |
+| `GOOGLE_*`, `GITHUB_*`, `BITBUCKET_*` | Optional sign-in apps, see below |
+
+Variables on **agent**: `AI_SERVICE_SECRET` (random, 48 or more characters), `GOOGLE_API_KEY`, `LLM_MODEL`, `NEXTJS_API_URL=http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`, `AGENT_DATA_DIR=/data`, `PORT=8000` (Railway's health check uses it), and `RAILWAY_RUN_UID=0` so the agent can write to its volume.
+
+Every push to `main` redeploys both services, and migrations run before the new version takes traffic. Secrets are entered in the Railway dashboard, never committed.
+
+For sign-in on the live site, register these callback URLs. GitHub and Bitbucket allow one callback per app, so use separate apps for local development and production.
+
+| Provider | Callback URL |
+|---|---|
+| Google | `https://synkai.up.railway.app/api/auth/callback/google`, with `https://synkai.up.railway.app` as a JavaScript origin |
+| GitHub | `https://synkai.up.railway.app/api/auth/callback/github` |
+| Bitbucket | `https://synkai.up.railway.app/api/auth/callback/bitbucket` |
+
+To let anyone sign in with Google, publish the OAuth consent screen ("In production") with the homepage `https://synkai.up.railway.app`, the [privacy policy](https://synkai.up.railway.app/privacy) and the [terms](https://synkai.up.railway.app/terms). Plain sign-in needs no Google review; Google Drive and Calendar access show an "unverified app" notice until Google verifies the app.
+
 ### Single-instance limits
 
 This version supports one Node instance. Rate limits, Socket.IO rooms, live session revocation and the agent's one-turn-at-a-time lock are all held in process memory. Running more than one instance would need:

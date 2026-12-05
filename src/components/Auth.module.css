@@ -299,6 +299,19 @@
   text-align: center;
 }
 
+.legal {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: var(--t-sm);
+  text-align: center;
+}
+
+.legal a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .secure {
   margin: 14px 0 0;
   padding: 10px 12px;
