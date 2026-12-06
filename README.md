@@ -8,10 +8,8 @@
 **The team workspace where AI does the work instead of describing it. One backend and one data model with AI agent that acts under permissions.**
 
 [![Release](https://img.shields.io/github/v/release/Hazammm/SYNK?color=#50C878)](https://github.com/Hazammm/SYNK/releases/latest)
-[![Chat foundation](https://github.com/Hazammm/SYNK/actions/workflows/chat-ci.yml/badge.svg?branch=main)](https://github.com/Hazammm/SYNK/actions/workflows/chat-ci.yml)
-![Node.js 22](https://img.shields.io/badge/node-22-339933.svg?logo=node.js&logoColor=7c3aed)
-![Next.js 16](https://img.shields.io/badge/Next.js-16-000000.svg?logo=next.js&logoColor=f5f5f5)
-[![WCAG 2.2](https://img.shields.io/badge/accessibility-WCAG%202.2%20AA%20target-17785f.svg)](docs/design/design-system.md#interaction-and-accessibility-rules)
+![Node.js 22](https://img.shields.io/badge/node-22-339933.svg?logo=node.js&logoColor=#4c1d95)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-000000.svg?logo=next.js&logoColor=#f5f5f5)
 
 ## Abstract
 
