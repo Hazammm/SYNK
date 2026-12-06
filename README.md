@@ -7,14 +7,12 @@
 
 **The team workspace where AI does the work instead of describing it. One backend and one data model with AI agent that acts under permissions.**
 
+[![Release](https://img.shields.io/github/v/release/Hazammm/SYNK?color=#50C878)](https://github.com/Hazammm/SYNK/releases/latest)
 [![Chat foundation](https://github.com/Hazammm/SYNK/actions/workflows/chat-ci.yml/badge.svg?branch=main)](https://github.com/Hazammm/SYNK/actions/workflows/chat-ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-17785f.svg)](LICENSE)
-![Node.js 22](https://img.shields.io/badge/node-22-339933.svg?logo=node.js&logoColor=white)
-![Next.js 16](https://img.shields.io/badge/Next.js-16-000000.svg?logo=next.js&logoColor=white)
-[![Accessibility: WCAG 2.2 AA target](https://img.shields.io/badge/accessibility-WCAG%202.2%20AA%20target-17785f.svg)](docs/design/design-system.md#interaction-and-accessibility-rules)
-[![Release](https://img.shields.io/github/v/release/Hazammm/SYNK?color=17785f)](https://github.com/Hazammm/SYNK/releases/latest)
+![Node.js 22](https://img.shields.io/badge/node-22-339933.svg?logo=node.js&logoColor=7c3aed)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-000000.svg?logo=next.js&logoColor=f5f5f5)
+[![WCAG 2.2](https://img.shields.io/badge/accessibility-WCAG%202.2%20AA%20target-17785f.svg)](docs/design/design-system.md#interaction-and-accessibility-rules)
 
-**Live:** [synkai.up.railway.app](https://synkai.up.railway.app) · 
 ## Abstract
 
 Small teams usually split their work across a chat tool, an issue tracker, a wiki and a timesheet. Each one has its own accounts, permissions and search. Synk puts these four modules in one Next.js application backed by one PostgreSQL schema, so a ticket key in a chat message, a Markdown page or an AI reply points to the same record. Every single-resource access check, whether it comes from a browser request, a live socket or an AI tool call, goes through one permission function, and ticket and page list and search queries apply the same rule (workspace membership plus a project-access row) as database filters; message search covers only channels the user has joined. The AI agent, Synk AI, is a separate Python LangGraph service that uses Google Gemini. It has no database credentials. It acts only by calling Synk's own tool endpoints with a short-lived token that names one user and one workspace, and it asks for explicit confirmation before it changes existing data.
@@ -105,9 +103,8 @@ npm run db:migrate
 npm run dev
 ```
 
-Open http://localhost:3000 and choose **New to Synk? Create a workspace**. Use `npm run dev` or `npm start`, not `next start`: the custom server hosts Socket.IO.
+Open http://localhost:3000 and choose **New to Synk? Create a workspace**. Use `npm run dev`: the custom server hosts Socket.IO.
 
-**Optional AI agent.** In `.env`, set `AI_SERVICE_URL=http://127.0.0.1:8000`, `AI_SERVICE_SECRET` (at least 32 characters) and `GOOGLE_API_KEY`, then run `npm run agent:up`. Without these settings the rest of Synk works normally, and the panel says the assistant is not set up.
 
 **Checks.**
 
