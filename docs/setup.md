@@ -249,9 +249,9 @@ Variables on **web**:
 
 Variables on **agent**: `AI_SERVICE_SECRET` (random, 48 or more characters), `GOOGLE_API_KEY`, `LLM_MODEL`, `NEXTJS_API_URL=http://${{web.RAILWAY_PRIVATE_DOMAIN}}:${{web.PORT}}`, `AGENT_DATA_DIR=/data`, `PORT=8000` (Railway's health check uses it), and `RAILWAY_RUN_UID=0` so the agent can write to its volume.
 
-Every push to `main` redeploys both services, and migrations run before the new version takes traffic. Secrets are entered in the Railway dashboard, never committed.
+Once the [Railway GitHub App](https://github.com/apps/railway-app) has access to the repository, every push to `main` redeploys both services. Without it, Railway can build the public repository but is not told about pushes, so each deploy has to be started in the dashboard. Migrations run before the new version takes traffic. Secrets are entered in the Railway dashboard, never committed.
 
-**Monitoring.** `/api/health` answers `{"status":"ok"}` only when the server can reach the database (503 otherwise); Railway uses it to decide when a new version can take traffic. The **Uptime** GitHub Actions workflow calls it, and loads the sign-in page, every 15 minutes, retrying three times; a failed run emails the repository owner. Turn on email alerts for crashed and failed deployments in Railway under **Account** → **Notifications**.
+**Monitoring.** `/api/health` answers `{"status":"ok"}` only when the server can reach the database (503 otherwise); Railway uses it to decide when a new version can take traffic. The **Uptime** GitHub Actions workflow calls it and loads the sign-in page, retrying three times; a failed run emails the repository owner. It is scheduled every 15 minutes, but GitHub runs scheduled workflows on a best-effort basis and has left gaps of 5 to 14 hours, so use an outside uptime service for prompt alerts. Turn on email alerts for crashed and failed deployments in Railway under **Account** → **Notifications**.
 
 The database is backed up every night by a fourth service, **db-backup**, which saves a compressed copy to the `synk-backups` bucket and keeps 14. How it works and how to restore a backup: [ops/db-backup/README.md](../ops/db-backup/README.md).
 
