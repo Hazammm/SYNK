@@ -12,6 +12,7 @@
     "db:migrate": "prisma migrate deploy",
     "db:dev": "prisma migrate dev",
     "db:seed": "node --import tsx prisma/seed.ts",
+    "demo:workspace": "node --import tsx scripts/demo-workspace.mts",
     "agent:up": "docker compose up -d --build agent",
     "agent:test": "docker compose run --rm --no-deps --build agent pytest -q",
     "agent:eval": "docker compose run --rm --no-deps --build -v ./agent/evals/results:/results agent python -m evals.run --out /results",
