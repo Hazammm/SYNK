@@ -25,8 +25,6 @@ const SECURITY = [
   "Invite and reset links work once and are stored only as hashes.",
 ];
 
-const STACK = ["Next.js 16", "React 19", "PostgreSQL 16", "Prisma", "Socket.IO", "LangGraph", "Gemini"];
-
 export default function Landing() {
   return (
     <div className={styles.page}>
@@ -99,7 +97,6 @@ export default function Landing() {
               {SECURITY.map(item => <li key={item}><Check size={16} aria-hidden="true" /><span>{item}</span></li>)}
             </ul>
           </div>
-          <p className={styles.stack}><span>Built with</span>{STACK.map(item => <code key={item}>{item}</code>)}</p>
         </section>
 
         <section className={styles.closing}>
@@ -113,12 +110,7 @@ export default function Landing() {
       </main>
 
       <footer className={styles.footer}>
-        <Logo size={18} />
-        <p>A final year project. Open source under the MIT licence.</p>
         <nav aria-label="Footer">
-          <Link href="/login">Sign in</Link>
-          <Link href="/create-workspace">Create a workspace</Link>
-          <a href="https://github.com/Hazammm/SYNK" rel="noreferrer">Source on GitHub</a>
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
         </nav>

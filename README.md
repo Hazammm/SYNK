@@ -5,16 +5,11 @@
   </picture>
 </p>
 
-**A team workspace that combines chat, issue tracking, docs and time tracking in one data model, with an AI agent that can only do what the signed-in user is allowed to do.**
+**The team workspace where AI does the work instead of describing it. One backend and one data model with AI agent that acts under permissions.**
 
-[![Chat foundation](https://github.com/Hazammm/SYNK/actions/workflows/chat-ci.yml/badge.svg?branch=main)](https://github.com/Hazammm/SYNK/actions/workflows/chat-ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-17785f.svg)](LICENSE)
-![Node.js 22](https://img.shields.io/badge/node-22-339933.svg?logo=node.js&logoColor=white)
-![Next.js 16](https://img.shields.io/badge/Next.js-16-000000.svg?logo=next.js&logoColor=white)
-[![Accessibility: WCAG 2.2 AA target](https://img.shields.io/badge/accessibility-WCAG%202.2%20AA%20target-17785f.svg)](docs/design/design-system.md#interaction-and-accessibility-rules)
-[![Release](https://img.shields.io/github/v/release/Hazammm/SYNK?color=17785f)](https://github.com/Hazammm/SYNK/releases/latest)
-
-**Live:** [synkai.up.railway.app](https://synkai.up.railway.app) · **Latest release:** [Synk v1.0.0](https://github.com/Hazammm/SYNK/releases/tag/v1.0.0) · [Privacy](https://synkai.up.railway.app/privacy) · [Terms](https://synkai.up.railway.app/terms)
+[![Release](https://img.shields.io/github/v/release/Hazammm/SYNK?color=#50C878)](https://github.com/Hazammm/SYNK/releases/latest)
+![Node.js 22](https://img.shields.io/badge/node-22-339933.svg?logo=node.js&logoColor=#4c1d95)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-000000.svg?logo=next.js&logoColor=#f5f5f5)
 
 ## Abstract
 
@@ -77,6 +72,7 @@ flowchart LR
 
 | Module | Capabilities |
 |---|---|
+| Synk AI | Five tools: `create_ticket`, `update_ticket` (needs confirmation), `find_tickets`, `create_doc` and `search_workspace`. Each reply lists the actions it took, with links |
 | Workspaces | 3-step "Create your workspace" wizard that asks what Synk will be used for. Joining an existing workspace is invite-only, through emailed links that expire after 7 days and work once. Admins can let every member invite, limit sign-ups to allowed email domains, or require Google sign-in. ADMIN / MEMBER roles. Email and password sign-in with optional two-factor codes and recovery codes, plus Google, GitHub and Bitbucket when configured |
 | Chat | Public and private channels and direct messages, one-level threads with a Threads inbox and "also send to channel", live delivery with a Live / Reconnecting indicator, typing indicators, cursor-paged history, retry-safe sends, ticket keys shown as links. Mentions of people, `@channel`, `@here` and user groups; reactions, including custom workspace emoji; save for later, copy link, mark unread, forward, drafts and starred conversations; slash commands for status, away, mute, leave and invite; polls, reminders and scheduled messages; link previews; huddles with audio, video and screen sharing; audio and video clips; project pages pinned to channels. Channel settings to rename, archive, make private or announcement-only, remove members and mute |
 | People | A directory with search and filters by title, location and who is online. Profiles with photo, title, pronouns, phone, location and local time; custom status with emoji, presets and a time to clear; set yourself away |
@@ -88,7 +84,6 @@ flowchart LR
 | Time | One running timer per person (server clock, 24-hour cap), manual entries, a weekly report by day, ticket and person, CSV export |
 | Overview and alerts | Your open, overdue and recently completed tickets, active sprints, and live alerts for assignments, comments, mentions, direct messages, thread replies and reactions, with optional browser notifications. Each alert type can be turned off, alerts can be paused, and focus mode pauses them while showing a status. Keyword alerts, daily quiet hours, and an email for mentions left unread |
 | Admin and apps | Rename the workspace, see usage (members, active people, messages, tickets), download a JSON export, set message retention and legal hold, search all messages for investigations and read an audit log of administrative changes. An app directory shows which integrations are set up, and Synk can be installed as an app. Incoming webhooks let other services post into a channel |
-| Synk AI | Five tools: `create_ticket`, `update_ticket` (needs confirmation), `find_tickets`, `create_doc` and `search_workspace`. Each reply lists the actions it took, with links |
 
 
 ## Quickstart
@@ -106,9 +101,8 @@ npm run db:migrate
 npm run dev
 ```
 
-Open http://localhost:3000 and choose **New to Synk? Create a workspace**. Use `npm run dev` or `npm start`, not `next start`: the custom server hosts Socket.IO.
+Open http://localhost:3000 and choose **New to Synk? Create a workspace**. Use `npm run dev`: the custom server hosts Socket.IO.
 
-**Optional AI agent.** In `.env`, set `AI_SERVICE_URL=http://127.0.0.1:8000`, `AI_SERVICE_SECRET` (at least 32 characters) and `GOOGLE_API_KEY`, then run `npm run agent:up`. Without these settings the rest of Synk works normally, and the panel says the assistant is not set up.
 
 **Checks.**
 
@@ -136,10 +130,6 @@ Model:  update_ticket(ticket="SYN-14", status="Review")   "Updated SYN-14: statu
 Panel:  Actions taken, with a link to SYN-14; open boards reload
 Audit:  4 ActionLog rows: find_tickets, update_ticket (dry run), update_ticket (dry run, repeated on resume), update_ticket
 ```
-
-Now suppose the user asks "Assign SYN-12 to Sarah" in a project with two members named Sarah. The dry run returns `ambiguous` with both names, the graph does not pause, and the agent asks which Sarah the user means.
-
-**Accuracy.** On the PRD's 30-prompt test set (15 happy path, 5 ambiguity, 5 permission denial, 5 edge cases), the agent scored 30 of 30 with `gemini-3.5-flash-lite`, against a target of 90%. See [`docs/ai-agent-eval.md`](docs/ai-agent-eval.md).
 
 ## Trade-offs
 
