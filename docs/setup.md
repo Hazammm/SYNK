@@ -63,7 +63,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `AI_SERVICE_URL` | For the AI agent | Where Next.js reaches the agent, for example `http://127.0.0.1:8000`. |
 | `AI_SERVICE_SECRET` | For the AI agent | Bearer secret shared by both services. At least 32 characters. |
 | `GOOGLE_API_KEY` | For the AI agent | Google AI Studio key for the default Gemini model. |
-| `LLM_MODEL` | No | Model as `<provider>:<model>`. Default `google_genai:gemini-3.5-flash`. |
+| `LLM_MODEL` | No | Model as `<provider>:<model>`, or several separated by commas, tried in order. Defaults to a list of free Gemini models, best first. |
 | `SEED_DEMO_PASSWORD` | Only for `npm run db:seed` | Password for the demo accounts. |
 
 ## Email delivery (Mailtrap)
