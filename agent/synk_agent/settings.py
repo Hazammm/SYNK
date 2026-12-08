@@ -7,7 +7,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_MODEL = "google_genai:gemini-3.5-flash"
+# Best first. The last three are strong but usually hang on the free tier, so they are only a last resort.
+DEFAULT_MODEL = ",".join(f"google_genai:{name}" for name in (
+    "gemini-4-hydrogen", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+    "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash",
+))
 
 
 @dataclass(frozen=True)
@@ -17,9 +21,11 @@ class Settings:
     # Where tool calls are sent. From inside Docker this is the host machine.
     api_url: str = "http://localhost:3000"
     # "<provider>:<model>", for example "groq:llama-3.3-70b-versatile" or "ollama:qwen3".
+    # Several, separated by commas, are asked in order when one is out of quota, busy or slow.
     model: str = DEFAULT_MODEL
     data_dir: Path = Path("data")
-    model_timeout: float = 45.0
+    # When to abandon one model's request. Google refuses anything under 10 seconds.
+    model_timeout: float = 12.0
     # Upper bound on graph steps in one turn; each model call and each tool run is a step.
     max_steps: int = 14
 
