@@ -89,9 +89,11 @@ Settings, all in `.env`:
 | --- | --- | --- |
 | `AI_SERVICE_URL` | Next.js | Where the agent listens, normally `http://127.0.0.1:8000`. Without it the panel says the assistant is not set up. |
 | `AI_SERVICE_SECRET` | Both | Shared secret, at least 32 characters. |
-| `LLM_MODEL` | Agent | `<provider>:<model>`. Defaults to `google_genai:gemini-3.5-flash`. |
+| `LLM_MODEL` | Agent | `<provider>:<model>`, or several separated by commas. Defaults to the list in `settings.py`. |
 | `GOOGLE_API_KEY` | Agent | Key from Google AI Studio for the default provider. |
 | `NEXTJS_API_URL` | Agent | Where the agent reaches Next.js. Defaults to the host machine from inside Docker. |
+
+**Several models.** Google counts the free quota for each model separately, so the agent holds a list, best first (`agent/synk_agent/model.py`). When a model is out of quota or overloaded, or has not answered after 7 seconds, the next one is asked the same thing and the first answer is used, even in the middle of a conversation. Asking twice is safe, because a model only proposes tool calls and the graph runs them once. The failed or slow model is then skipped: for a minute after a per-minute limit, five minutes when overloaded or slow, and an hour after a daily limit. The agent's log says when that happens. To evaluate one model, set `LLM_MODEL` to it alone.
 
 To use another provider, install its LangChain package in `agent/pyproject.toml`, set `LLM_MODEL` (for example `groq:llama-3.3-70b-versatile` or `ollama:qwen3`) and pass its API key to the `agent` service in `compose.yaml`.
 
@@ -109,4 +111,4 @@ A live run against Gemini was done by hand: creating a ticket, updating one with
 ## Not done yet
 
 - Streaming replies; the panel waits for the whole answer.
-- Free model tiers have tight limits. When the quota runs out the assistant says so and the conversation can continue later.
+- Free model tiers have tight limits. When every model is out of quota the assistant says so and the conversation can continue later.
