@@ -195,4 +195,4 @@ We welcome contributions from the community! To get started:
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](https://github.com/Hazammm/SYNK/blob/main/LICENSE) for more details.
+Copyright 2026 Hazam Liaqat. This project is licensed under the Apache License 2.0. See the [LICENSE](https://github.com/Hazammm/SYNK/blob/main/LICENSE) for more details.
