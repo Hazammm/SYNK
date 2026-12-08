@@ -30,7 +30,7 @@ try {
   await page.waitForURL(/\/w\/[^/]+\/(overview|settings)/);
   mark("Account and workspace created");
 
-  await page.getByRole("button", { name: "Ask Synk AI" }).click();
+  await page.getByRole("button", { name: "Synk AI", exact: true }).click();
   await page.getByLabel("Message Synk AI").fill("Create a high priority ticket called Fix login bug");
   await page.getByRole("button", { name: "Send message" }).click();
   await page.getByRole("region", { name: "Actions taken" }).getByText(/Created [A-Z0-9]+-1/).waitFor();
