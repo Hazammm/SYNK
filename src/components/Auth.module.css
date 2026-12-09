@@ -1,13 +1,15 @@
 /* Sign-in, password reset, invitations and the workspace wizard.
-   Layout: the form sits in the left column; the right column explains the product (hidden on small screens). */
+   Layout: one card centred on a soft jade glow, echoing the home page. */
 
 .authPage {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   min-height: 100dvh;
-  background: var(--surface);
+  background:
+    radial-gradient(60% 45% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    var(--bg);
 }
 
 .wordmark {
@@ -26,8 +28,13 @@
   grid-row: 2;
   align-self: center;
   justify-self: center;
-  width: min(100%, 420px);
-  padding: 32px 24px 64px;
+  width: min(100% - 32px, 420px);
+  margin: 24px 0 8dvh;
+  padding: 36px 32px 32px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
   animation: synk-rise-in 320ms var(--ease-out);
 }
 
@@ -53,44 +60,6 @@
 .tagline strong {
   color: var(--text);
   font-weight: 600;
-}
-
-/* Right-hand panel */
-
-.aside {
-  grid-column: 2;
-  grid-row: 1 / -1;
-  display: grid;
-  place-items: center;
-  padding: 48px 40px;
-  border-left: 1px solid var(--border);
-  background:
-    radial-gradient(circle at 1px 1px, var(--border-strong) 1px, transparent 0) 0 0 / 22px 22px,
-    var(--bg);
-  overflow: hidden;
-}
-
-.asideInner {
-  display: grid;
-  gap: 14px;
-  width: min(100%, 420px);
-  padding: 28px;
-  border-radius: var(--r-xl);
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-}
-
-.asideInner h2 {
-  margin: 0;
-  font-size: 24px;
-  letter-spacing: -.03em;
-  line-height: 1.2;
-}
-
-.asideInner > p {
-  margin: 0 0 14px;
-  color: var(--muted);
-  font-size: var(--t-md);
-  line-height: 1.55;
 }
 
 .themeCorner {
@@ -129,10 +98,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--field-border);
-  border-radius: var(--r-md);
+  border-radius: 10px;
   background: var(--surface);
   transition: border-color var(--d-base) var(--ease), box-shadow var(--d-base) var(--ease);
 }
@@ -215,7 +184,7 @@
 .submit,
 .linkButton,
 .inviteSignIn,
-.googleButton {
+.providerButton {
   width: 100%;
   min-height: 42px;
   font-size: var(--t-md);
@@ -223,7 +192,7 @@
 
 .linkButton,
 .inviteSignIn,
-.googleButton {
+.providerButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -240,7 +209,7 @@
 
 .linkButton:hover,
 .inviteSignIn:hover,
-.googleButton:hover:not(:disabled) {
+.providerButton:hover:not(:disabled) {
   background: var(--fill);
 }
 
@@ -256,11 +225,37 @@
   background: var(--ink-hover);
 }
 
-.googleButton + .googleButton {
-  margin-top: 10px;
+/* The sign-in button matches the home page's call to action. */
+.authCard .submit {
+  min-height: 44px;
+  border-color: var(--accent);
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 
-.googleButton:disabled {
+.authCard .submit:hover:not(:disabled) {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+/* Sign-in providers: each brand's mark and name, side by side. */
+.providers {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+.providerButton {
+  gap: 8px;
+  border-color: var(--border);
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.providerButton:disabled {
   opacity: .55;
   cursor: not-allowed;
 }
@@ -579,27 +574,8 @@
 }
 
 @media (max-width: 980px) {
-  .authPage {
-    grid-template-columns: minmax(0, 1fr);
-    background: var(--bg);
-  }
-
-  .aside {
-    display: none;
-  }
-
   .wordmark {
     margin: 20px 0 0 20px;
-  }
-
-  .authCard {
-    align-self: start;
-    margin-top: 6dvh;
-    padding: 28px 24px 32px;
-    border: 1px solid var(--border);
-    border-radius: var(--r-xl);
-    background: var(--surface);
-    box-shadow: var(--shadow-md);
   }
 
   .themeCorner {
@@ -610,9 +586,14 @@
 
 @media (max-width: 480px) {
   .authCard {
+    align-self: start;
     width: calc(100% - 24px);
     margin-top: 16px;
-    padding: 24px 18px 28px;
+    padding: 28px 18px 24px;
+  }
+
+  .providers {
+    grid-auto-flow: row;
   }
 
   .authCard h1 {

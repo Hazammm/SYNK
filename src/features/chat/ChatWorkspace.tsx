@@ -187,7 +187,7 @@ export default function ChatWorkspace({
                 maxLength={80}
                 value={name}
                 onChange={event => setName(event.target.value)}
-                placeholder="e.g. Synk FYP"
+                placeholder="e.g. Website relaunch"
               />
             </label>
             <div className={styles.setupFooter}>

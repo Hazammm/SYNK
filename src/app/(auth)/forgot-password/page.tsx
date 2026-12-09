@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Mail, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Button, Input } from "@/components/Primitives";
-import AuthAside from "@/components/AuthAside";
+import AuthThemeCorner from "@/components/AuthThemeCorner";
 import Logo from "@/components/Logo";
 import { messageOf, request } from "@/features/chat/client";
 import styles from "@/components/Auth.module.css";
@@ -88,7 +88,7 @@ export default function ForgotPasswordPage() {
           </Link>
         </p>
       </section>
-      <AuthAside />
+      <AuthThemeCorner />
     </main>
   );
 }

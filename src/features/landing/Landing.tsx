@@ -1,118 +1,142 @@
 import Link from "next/link";
-import { ArrowRight, Check, Clock3, FileText, KanbanSquare, KeyRound, ListChecks, MessageCircle, ScrollText, ShieldCheck } from "lucide-react";
-import Logo from "@/components/Logo";
-import { BoardWindow, RecordStory } from "@/components/ProductPeek";
-import { ThemeToggle } from "@/components/SynkShell";
-import styles from "./Landing.module.css";
+import { ArrowRight, Check, Clock3, FileText, Hash, KanbanSquare, KeyRound, ListChecks, MessageCircle, ScrollText } from "lucide-react";
+import Logo, { LogoMark } from "@/components/Logo";
+import SynkAiMark from "@/components/SynkAiMark";
+import ScrollSpyNav from "./ScrollSpyNav";
+import s from "./Landing.module.css";
+
+// Competitor names appear as plain text only (no logos). Claims about them say what a team would
+// use them for, never what they lack; claims about Synk describe features that exist today.
+
+const SECTIONS = [
+  { id: "overview", label: "Overview" },
+  { id: "workspace", label: "One workspace" },
+  { id: "guardrails", label: "Guardrails" },
+  { id: "compare", label: "Compare" },
+  { id: "pricing", label: "Pricing" },
+];
 
 const MODULES = [
-  { icon: MessageCircle, name: "Chat", line: "Channels, threads and live delivery.", detail: "Every recipient's session and channel membership is checked again when a message is published, so removed members stop receiving at once." },
-  { icon: KanbanSquare, name: "Issues", line: "Boards, backlog, sprints and reports.", detail: "Drag tickets between columns, plan sprints from the backlog, and read burndown and velocity charts per sprint." },
-  { icon: FileText, name: "Docs", line: "Markdown pages in a tree, per project.", detail: "Write, preview and nest pages. A ticket key typed in a page links to the ticket itself." },
-  { icon: Clock3, name: "Time", line: "A timer and a weekly timesheet.", detail: "Start a timer on a ticket or add time by hand, then see hours by day, ticket and person." },
+  { name: "Chat", icon: MessageCircle, instead: "Slack", line: "Channels, threads and direct messages, delivered live.", points: ["Type a ticket key and it links itself", "Guests see only the channels you choose", "Read and reply offline; it sends when you are back"] },
+  { name: "Tickets", icon: KanbanSquare, instead: "Jira", line: "Boards, backlog and sprints, with burndown and velocity.", points: ["Drag tickets between columns", "Plan sprints from the backlog", "Burndown and velocity for every sprint"] },
+  { name: "Docs", icon: FileText, instead: "Notion", line: "A tree of Markdown pages for every project.", points: ["Write, preview and nest pages", "Ticket keys link to the ticket", "Synk AI can draft a page for you"] },
+  { name: "Time", icon: Clock3, instead: "Toggl", line: "A timer on any ticket and a weekly timesheet.", points: ["Start a timer from a ticket", "Add time by hand", "Hours by day, ticket and person"] },
 ];
 
-const AGENT_POINTS = [
-  { icon: KeyRound, title: "No credentials of its own", text: "The agent never sees the database. Each turn it gets a five-minute token for one user, one workspace and one conversation." },
-  { icon: ListChecks, title: "It asks before it changes", text: "Updates to an existing ticket run as a dry run first. You see every field's old and new value and choose Confirm or Cancel." },
-  { icon: ScrollText, title: "Every call is logged", text: "Each tool call that reaches Synk is written to an action log, including previews and denials." },
+const GUARDRAILS = [
+  { icon: KeyRound, title: "Your permissions, never more", text: "Each turn, Synk AI gets a five-minute pass for one person, one workspace and one conversation. It sees only what that person can." },
+  { icon: ListChecks, title: "It asks before it changes", text: "Edits to an existing ticket show every old and new value first. Nothing changes until you choose Confirm." },
+  { icon: ScrollText, title: "Every action is logged", text: "Each call Synk AI makes is written to an action log, including previews and refusals." },
 ];
 
-const SECURITY = [
-  "One permission function decides access for people, live sockets and the AI agent.",
-  "A ticket, page or project you cannot open looks the same as one that does not exist.",
-  "Sessions can be revoked. A password change signs out every other device.",
-  "Invite and reset links work once and are stored only as hashes.",
+const COMPARE = [
+  { topic: "Where work lives", apart: "Four apps, joined by integrations", synk: "One workspace, one set of records" },
+  { topic: "Finding things", apart: "A separate search in each app", synk: "One search across messages, tickets and pages" },
+  { topic: "Access", apart: "Members and permissions set up four times", synk: "One permission model for people and AI" },
+  { topic: "AI", apart: "A separate assistant in each app, where offered", synk: "One AI across chat, tickets and docs" },
+  { topic: "Cost", apart: "Four plans to choose and pay for", synk: "Free during beta" },
 ];
 
+const PLAN = ["Chat, tickets, docs and time tracking", "Synk AI in every workspace", "Your whole team, plus guests", "Sign in with Google, GitHub or Bitbucket"];
+
+// The public home page: always dark and product-led, with Synk AI as the headline.
 export default function Landing() {
   return (
-    <div className={styles.page}>
-      <header className={styles.nav}>
-        <Link href="/" aria-label="Synk home" className={styles.logo}><Logo size={22} /></Link>
-        <nav aria-label="Sections">
-          <a href="#product">Product</a>
-          <a href="#agent">AI agent</a>
-          <a href="#security">Security</a>
-        </nav>
-        <div className={styles.navActions}>
-          <ThemeToggle />
-          <Link href="/login" className={styles.ghost}>Sign in</Link>
-          <Link href="/create-workspace" className={styles.cta}>Create a workspace</Link>
+    <div className={s.page} data-theme="dark">
+      <div className={s.glow} aria-hidden="true" />
+      <header className={s.header}>
+        <Link href="/" aria-label="Synk home" className={s.logo}><Logo size={22} /></Link>
+        <div className={s.headerActions}>
+          <Link href="/login" className={s.ghost}>Sign in</Link>
+          <Link href="/create-workspace" className={s.cta}>Start free</Link>
         </div>
       </header>
+      <ScrollSpyNav sections={SECTIONS} styles={s} cta={{ href: "/create-workspace", label: "Start free" }} />
 
       <main>
-        <section className={styles.hero}>
-          <div className={styles.heroText}>
-            <h1>Chat, tickets, docs and time. <span>One workspace.</span></h1>
-            <p>Synk puts the four tools a small team juggles into one app and one data model, with an AI agent that can only do what you are allowed to do.</p>
-            <div className={styles.heroActions}>
-              <Link href="/create-workspace" className={`${styles.cta} ${styles.large}`}>Create a workspace <ArrowRight size={16} aria-hidden="true" /></Link>
-              <Link href="/login" className={`${styles.ghost} ${styles.large}`}>Sign in</Link>
+        <section id="overview" className={s.hero}>
+          <p className={s.pill}><SynkAiMark size={15} /> Synk AI · Free during beta</p>
+          <h1>Ask once. <span>Synk AI checks your chat, tickets and docs.</span></h1>
+          <div className={s.actions}>
+            <Link href="/create-workspace" className={`${s.cta} ${s.large}`}>Start free <ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link href="/login" className={`${s.ghost} ${s.large}`}>Sign in</Link>
+          </div>
+
+          <div className={s.demo} aria-hidden="true">
+            <div className={s.demoBar}><span /><span /><span /><b><SynkAiMark size={14} /> Synk AI</b></div>
+            <div className={s.demoBody}>
+              <p className={s.ask}>What&apos;s still blocking the launch, and who owns it?</p>
+              <div className={s.sources}>
+                <span><Hash size={12} /> #launch · 14 messages</span>
+                <span><KanbanSquare size={12} /> 3 tickets</span>
+                <span><FileText size={12} /> Launch checklist</span>
+              </div>
+              <div className={s.reply}>
+                <p className={s.who}><SynkAiMark size={18} /> Synk AI</p>
+                <p>Two things are left before launch:</p>
+                <ol>
+                  <li><code>SYN-128</code> <b>Sprint burndown report</b> is still In Progress. Daniyal owns it.</li>
+                  <li>The <u>Launch checklist</u> page has one open item: <b>final copy review</b> (Maya).</li>
+                </ol>
+                <p>Maya asked in #launch this morning whether SYN-128 makes Friday&apos;s demo.</p>
+              </div>
+              <div className={s.confirm}>
+                <p><SynkAiMark size={14} /> Synk AI wants to change <code>SYN-128</code></p>
+                <dl><div><dt>Status</dt><dd><s>In Progress</s> → <strong>Review</strong></dd></div></dl>
+                <p className={s.buttons}><span className={s.primary}>Confirm</span><span className={s.secondary}>Cancel</span></p>
+              </div>
             </div>
           </div>
-          <div className={styles.heroVisual}><div className={styles.heroScroll}><BoardWindow /></div></div>
         </section>
 
-        <section id="product" className={styles.section}>
-          <div className={styles.sectionHead}>
-            <h2>Four tools, one set of records</h2>
-            <p>Most teams split work across a chat tool, a tracker, a wiki and a timesheet, each with its own accounts and search. In Synk a key like <code>SYN-128</code> is the same ticket everywhere it appears.</p>
-          </div>
-          <ul className={styles.modules}>
-            {MODULES.map(({ icon: Icon, name, line, detail }) => <li key={name}>
-              <span className={styles.moduleIcon}><Icon size={18} aria-hidden="true" /></span>
+        <section id="workspace" className={s.section}>
+          <div className={s.head}><h2>One workspace, so one AI can see it all.</h2></div>
+          <ul className={s.bento}>
+            {MODULES.map(({ name, icon: Icon, instead, line, points }) => <li key={name}>
+              <p className={s.instead}>Instead of {instead}</p>
+              <span className={s.icon} aria-hidden="true"><Icon size={18} /></span>
               <h3>{name}</h3>
-              <p className={styles.moduleLine}>{line}</p>
-              <p>{detail}</p>
+              <p>{line}</p>
+              <ul>{points.map(point => <li key={point}><Check size={13} aria-hidden="true" />{point}</li>)}</ul>
             </li>)}
           </ul>
         </section>
 
-        <section id="agent" className={`${styles.section} ${styles.split}`}>
-          <div>
-            <div className={styles.sectionHead}>
-              <h2>An AI agent with your permissions, not its own</h2>
-              <p>Synk AI creates tickets, writes pages and finds anything in the workspace, and answers in clear, formatted replies. It works through the same access rules you do.</p>
-            </div>
-            <ul className={styles.points}>
-              {AGENT_POINTS.map(({ icon: Icon, title, text }) => <li key={title}>
-                <span><Icon size={16} aria-hidden="true" /></span>
-                <div><h3>{title}</h3><p>{text}</p></div>
-              </li>)}
-            </ul>
-          </div>
-          <div className={styles.splitVisual}><RecordStory /></div>
+        <section id="guardrails" className={s.section}>
+          <div className={s.head}><h2>Powerful, and on a short leash.</h2></div>
+          <ul className={s.guards}>
+            {GUARDRAILS.map(({ icon: Icon, title, text }) => <li key={title}><span aria-hidden="true"><Icon size={18} /></span><h3>{title}</h3><p>{text}</p></li>)}
+          </ul>
         </section>
 
-        <section id="security" className={styles.section}>
-          <div className={styles.securityBox}>
-            <div className={styles.sectionHead}>
-              <span className={styles.shield}><ShieldCheck size={20} aria-hidden="true" /></span>
-              <h2>Access rules that hold everywhere</h2>
-              <p>The same check runs for a browser request, a live socket and an AI tool call, inside the same database transaction as the write.</p>
-            </div>
-            <ul className={styles.checks}>
-              {SECURITY.map(item => <li key={item}><Check size={16} aria-hidden="true" /><span>{item}</span></li>)}
-            </ul>
+        <section id="compare" className={s.section}>
+          <div className={s.head}><h2>Four tools, or one.</h2></div>
+          <div className={s.compare}>
+            {COMPARE.map(row => <div key={row.topic} className={s.compareRow}>
+              <p className={s.topic}>{row.topic}</p>
+              <p className={s.apart}>{row.apart}</p>
+              <p className={s.synk}><LogoMark size={16} /> {row.synk}</p>
+            </div>)}
           </div>
         </section>
 
-        <section className={styles.closing}>
-          <h2>Bring your team into one workspace</h2>
-          <p>The person who creates a workspace becomes its admin and can invite everyone else.</p>
-          <div className={styles.heroActions}>
-            <Link href="/create-workspace" className={`${styles.cta} ${styles.large}`}>Create a workspace <ArrowRight size={16} aria-hidden="true" /></Link>
-            <Link href="/login" className={`${styles.ghost} ${styles.large}`}>Sign in</Link>
+        <section id="pricing" className={s.section}>
+          <div className={s.price}>
+            <p className={s.pill}><i aria-hidden="true" /> Public beta</p>
+            <h2>Free while we&apos;re in beta.</h2>
+            <p>Every feature, for your whole team. No card needed.</p>
+            <ul>{PLAN.map(item => <li key={item}><Check size={15} aria-hidden="true" />{item}</li>)}</ul>
+            <Link href="/create-workspace" className={`${s.cta} ${s.large}`}>Create your workspace <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
         </section>
       </main>
 
-      <footer className={styles.footer}>
+      <footer className={s.footer}>
+        <Logo size={20} />
         <nav aria-label="Footer">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
+          <Link href="/login">Sign in</Link>
         </nav>
       </footer>
     </div>

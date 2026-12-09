@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy policy · Synk", description
 export default function PrivacyPage() {
   return (
     <LegalPage title="Privacy policy" updated="5 December 2026">
-      <p>Synk is a team workspace for chat, issue tracking, docs and time tracking, built as a final year project. This page explains what Synk stores about you, why, and what you can do about it.</p>
+      <p>Synk is a team workspace for chat, issue tracking, docs and time tracking. This page explains what Synk stores about you, why, and what you can do about it.</p>
 
       <h2>What we collect</h2>
       <ul>
