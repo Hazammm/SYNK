@@ -28,11 +28,14 @@ export default function AuthPage({
   authError,
   googleEnabled,
   codeHosts = [],
+  aside,
 }: {
   inviteToken: string;
   authError: string;
   googleEnabled?: boolean;
   codeHosts?: { id: string; name: string }[];
+  /** Replaces the default right-hand panel. */
+  aside?: React.ReactNode;
 }) {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
@@ -94,6 +97,6 @@ export default function AuthPage({
       <p className={styles.switch}>New to Synk? <Link href="/create-workspace">Create a workspace</Link></p>
       <p className={styles.legal}>By continuing you agree to the <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy policy</Link>.</p>
       {inviteToken && <p className={styles.secure}>Sign in with the invited email to join this workspace.</p>}
-    </section><AuthAside />
+    </section>{aside ?? <AuthAside />}
   </main>;
 }
