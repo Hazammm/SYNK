@@ -2,16 +2,23 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { cursorRefGuardScript, localeScript, themeScript } from "@/lib/theme";
 import ServiceWorker from "@/components/ServiceWorker";
+import { siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const sans = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono", display: "swap" });
 
+const title = "Synk — chat, tickets, docs and time in one workspace";
+const description = "One workspace for your team's chat, tickets, docs and time tracking, with Synk AI that answers from all of it and asks before it edits a ticket. Free during beta.";
+
 export const metadata: Metadata = {
-  title: "Synk — chat, tickets, docs and time in one workspace",
+  metadataBase: siteUrl,
+  title,
+  description,
   applicationName: "Synk",
   appleWebApp: { capable: true, title: "Synk", statusBarStyle: "black-translucent" },
-  description: "Synk is one workspace for team chat, issue tracking, docs and time tracking, with an AI agent that can only do what you are allowed to do.",
+  openGraph: { type: "website", siteName: "Synk", title, description, url: "/" },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export const viewport: Viewport = {

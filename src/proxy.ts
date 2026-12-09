@@ -23,7 +23,8 @@ export async function proxy(request: NextRequest) {
 
   // The landing page (/) is public: the page itself forwards signed-in people to their workspace.
   // Allow create-workspace whether authenticated or not (Part B needs it for Google signup too).
-  if (pathname === "/" || pathname === "/create-workspace") {
+  // The link preview image is public so chat apps and social sites can fetch it.
+  if (pathname === "/" || pathname === "/create-workspace" || pathname.startsWith("/opengraph-image")) {
     return NextResponse.next();
   }
 
