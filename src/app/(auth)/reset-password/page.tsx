@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Eye, EyeOff, LockKeyhole, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button, Input } from "@/components/Primitives";
-import AuthAside from "@/components/AuthAside";
+import AuthThemeCorner from "@/components/AuthThemeCorner";
 import Logo from "@/components/Logo";
 import { messageOf, request } from "@/features/chat/client";
 import styles from "@/components/Auth.module.css";
@@ -174,7 +174,7 @@ export default function ResetPasswordPage() {
           <Link href="/login">Back to log in</Link>
         </p>
       </section>
-      <AuthAside />
+      <AuthThemeCorner />
     </main>
   );
 }

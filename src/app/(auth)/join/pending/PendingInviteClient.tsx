@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Building2 } from "lucide-react";
 import { Button } from "@/components/Primitives";
-import AuthAside from "@/components/AuthAside";
+import AuthThemeCorner from "@/components/AuthThemeCorner";
 import Logo from "@/components/Logo";
 import { messageOf } from "@/features/chat/client";
 import styles from "@/components/Auth.module.css";
@@ -77,7 +77,7 @@ export default function PendingInviteClient({ email, name, invites }: Props) {
           Want a fresh start? <Link href="/create-workspace?from=google">Create a workspace</Link>
         </p>
       </section>
-      <AuthAside />
+      <AuthThemeCorner />
     </main>
   );
 }

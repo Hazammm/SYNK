@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { connection } from "next/server";
 import { headers } from "next/headers";
-import AuthAside from "@/components/AuthAside";
+import AuthThemeCorner from "@/components/AuthThemeCorner";
 import Logo from "@/components/Logo";
 import styles from "@/components/Auth.module.css";
 import { ExistingInviteJoin, InviteSignInLink, SwitchAccountForInvite } from "@/features/workspaces/ExistingInviteActions";
@@ -32,7 +32,7 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
       <p className={styles.tagline}>{invite.requiresSignIn ? "This email already has a Synk account." : "Create your account to join the workspace."}</p>
       {invite.requiresSignIn ? <ExistingAccountJoin token={validToken} email={invite.email} /> : <JoinInviteForm token={validToken} email={invite.email} />}
     </section>}
-    <AuthAside />
+    <AuthThemeCorner />
   </main>;
 }
 
