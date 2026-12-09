@@ -103,7 +103,7 @@ function ProjectArea({ project, view, userId, initial }: { project: ProjectSumma
     : <SprintsView project={detail} userId={userId} initial={initial} onProjectChange={reload} />;
 }
 
-// "Synk FYP" suggests SF; a single word such as "Website" suggests WEB.
+// "Website relaunch" suggests WR; a single word such as "Website" suggests WEB.
 function suggestKey(name: string) {
   const words = name.toUpperCase().replace(/[^A-Z0-9 ]/g, "").split(" ").filter(Boolean);
   const key = words.length > 1 ? words.map(word => word[0]).join("") : (words[0] ?? "").slice(0, 3);
@@ -127,7 +127,7 @@ function CreateProject({ workspaceId, onCreated }: { workspaceId: string; onCrea
     <h2>Create a project</h2>
     <p>You get a board with To Do, In Progress, Review and Done columns. You can change the columns later.</p>
     <div className={styles.fieldRow}>
-      <label>Project name<Input autoFocus required maxLength={80} value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Synk FYP" /></label>
+      <label>Project name<Input autoFocus required maxLength={80} value={name} onChange={event => setName(event.target.value)} placeholder="e.g. Website relaunch" /></label>
       <label>Ticket key<Input required maxLength={10} pattern="[A-Za-z][A-Za-z0-9]{1,9}" title="2 to 10 letters or digits, starting with a letter" value={shownKey} onChange={event => setKey(event.target.value.toUpperCase())} placeholder="e.g. SYN" aria-describedby="project-key-hint" /></label>
     </div>
     <p id="project-key-hint">Tickets are numbered with this key, for example {shownKey || "SYN"}-1. It cannot be changed later.</p>

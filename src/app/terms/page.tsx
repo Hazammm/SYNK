@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Terms of use · Synk", description: 
 export default function TermsPage() {
   return (
     <LegalPage title="Terms of use" updated="5 December 2026">
-      <p>These terms apply when you use Synk, a team workspace for chat, issue tracking, docs and time tracking, built as a final year project. By creating an account or using Synk, you agree to them.</p>
+      <p>These terms apply when you use Synk, a team workspace for chat, issue tracking, docs and time tracking. By creating an account or using Synk, you agree to them.</p>
 
       <h2>Your account</h2>
       <p>Give accurate details, keep your password safe, and tell us if you think someone else has used your account. You are responsible for what happens in your account. You must be old enough to agree to these terms where you live.</p>
@@ -33,7 +33,7 @@ export default function TermsPage() {
       <p>When you connect GitHub, Bitbucket, Google Drive or Google Calendar, your use of those services is also covered by their own terms. You can disconnect them at any time.</p>
 
       <h2>The service</h2>
-      <p>Synk is a student project offered as it is, without warranties. It may change, be unavailable at times, or stop. Keep your own copies of anything important, for example with the workspace export. As far as the law allows, we are not liable for lost data, profits or indirect losses from using Synk.</p>
+      <p>Synk is in beta and is offered as it is, without warranties. It may change, be unavailable at times, or stop. Keep your own copies of anything important, for example with the workspace export. As far as the law allows, we are not liable for lost data, profits or indirect losses from using Synk.</p>
 
       <h2>Ending</h2>
       <p>You can stop using Synk at any time and ask us to delete your account. We may close accounts that break these terms.</p>
