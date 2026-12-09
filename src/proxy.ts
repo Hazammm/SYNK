@@ -30,6 +30,9 @@ export async function proxy(request: NextRequest) {
   // The privacy policy and terms are public, so sign-in providers and visitors can read them.
   if (pathname === "/privacy" || pathname === "/terms") return NextResponse.next();
 
+  // Landing page samples stay public while a design is chosen.
+  if (pathname === "/samples" || pathname.startsWith("/samples/")) return NextResponse.next();
+
   // All other app routes require authentication.
   if (!token?.sub) {
     return NextResponse.redirect(new URL("/login", request.url));
