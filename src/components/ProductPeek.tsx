@@ -60,7 +60,7 @@ export function BoardWindow() {
     <div className={styles.window} aria-hidden="true">
       <div className={styles.rail}>
         <p className={styles.brand}><LogoMark size={16} /> synk</p>
-        <p className={styles.ws}><b>F</b> FYP Team</p>
+        <p className={styles.ws}><b>P</b> Product Team</p>
         {[[LayoutDashboard, "Overview"], [MessageCircle, "Chat"], [KanbanSquare, "Board"], [FileText, "Docs"], [Clock3, "Time"]].map(([Icon, label]) => {
           const I = Icon as typeof Clock3;
           return <p key={label as string} className={styles.navItem} data-active={label === "Board"}><I size={13} /> {label as string}</p>;
