@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getServerSession } from "next-auth";
@@ -6,6 +7,7 @@ import Landing from "@/features/landing/Landing";
 import { resolveActiveWorkspace } from "@/lib/workspace-context";
 
 export const instant = false;
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function Home() {
   await connection();
