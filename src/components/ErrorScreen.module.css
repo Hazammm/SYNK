@@ -1,0 +1,18 @@
+/* Matches the home page: always dark, with the same jade glow. */
+.page {
+  --logo-chat: var(--accent); --logo-tool: var(--ink); --logo-check: var(--accent-soft); --logo-fold: var(--accent-border);
+  position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100dvh; overflow: clip; background: #0a0c0b; color: var(--text); color-scheme: dark;
+}
+.glow { position: absolute; z-index: -1; top: -160px; left: 50%; width: min(1100px, 140vw); height: 760px; background: radial-gradient(50% 45% at 50% 35%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%); transform: translateX(-50%); pointer-events: none; }
+.header { display: flex; align-items: center; width: min(100% - 48px, 1120px); height: 68px; margin-inline: auto; }
+.header a { display: inline-flex; }
+.main { display: grid; flex: 1; place-content: center; justify-items: center; gap: 14px; padding: 24px 24px 15dvh; text-align: center; animation: synk-rise-in 520ms var(--ease-out); }
+.code { margin: 0; background: linear-gradient(100deg, var(--text) 10%, var(--accent-text) 60%, #b6f0da); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: clamp(72px, 14vw, 140px); font-weight: 600; letter-spacing: -.06em; line-height: 1; }
+.main h1 { margin: 0; font-size: clamp(24px, 3.4vw, 34px); font-weight: 600; letter-spacing: -.035em; }
+.message { max-width: 44ch; margin: 0; color: var(--muted); font-size: 17px; line-height: 1.6; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
+.home, .retry { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border: 1px solid transparent; border-radius: var(--r-pill); font: inherit; font-size: var(--t-md); font-weight: 600; cursor: pointer; transition: background var(--d-base) var(--ease); }
+.home { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, white), 0 8px 24px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
+.home:hover { background: var(--accent-hover); }
+.retry { border-color: var(--border-strong); background: transparent; color: var(--text); }
+.retry:hover { background: var(--fill); }
