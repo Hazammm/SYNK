@@ -160,6 +160,7 @@ export default function Landing() {
         <nav aria-label="Footer">
           <Link href="/privacy">Privacy</Link>
           <Link href="/terms">Terms</Link>
+          <a href="https://github.com/Hazammm/SYNK/issues" target="_blank" rel="noreferrer">Contact</a>
           <Link href="/login">Sign in</Link>
         </nav>
       </footer>
