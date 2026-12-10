@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import LegalPage from "@/features/legal/LegalPage";
 
-export const metadata: Metadata = { title: "Terms of use · Synk", description: "The rules for using Synk." };
+export const metadata: Metadata = { title: "Terms of use · Synk", description: "The rules for using Synk.", alternates: { canonical: "/terms" } };
 
 export default function TermsPage() {
   return (

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import LegalPage from "@/features/legal/LegalPage";
 
-export const metadata: Metadata = { title: "Privacy policy · Synk", description: "What Synk collects, why, who it is shared with, and how to delete it." };
+export const metadata: Metadata = { title: "Privacy policy · Synk", description: "What Synk collects, why, who it is shared with, and how to delete it.", alternates: { canonical: "/privacy" } };
 
 export default function PrivacyPage() {
   return (
