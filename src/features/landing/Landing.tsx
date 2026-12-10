@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Check, Clock3, FileText, Hash, KanbanSquare, KeyRound, ListChecks, MessageCircle, ScrollText } from "lucide-react";
+import { ArrowRight, Check, Clock3, FileText, Hash, KanbanSquare, KeyRound, ListChecks, MessageCircle, Plus, ScrollText } from "lucide-react";
 import Logo, { LogoMark } from "@/components/Logo";
 import SynkAiMark from "@/components/SynkAiMark";
 import ScrollSpyNav from "./ScrollSpyNav";
@@ -14,6 +14,7 @@ const SECTIONS = [
   { id: "guardrails", label: "Guardrails" },
   { id: "compare", label: "Compare" },
   { id: "pricing", label: "Pricing" },
+  { id: "faq", label: "FAQ" },
 ];
 
 const MODULES = [
@@ -36,6 +37,21 @@ const COMPARE = [
   { topic: "AI", apart: "A separate assistant in each app, where offered", synk: "One AI across chat, tickets and docs" },
   { topic: "Cost", apart: "Four plans to choose and pay for", synk: "Free during beta" },
 ];
+
+const FAQ = [
+  { q: "Is Synk really free?", a: "Yes. Every feature is free for your whole team while Synk is in beta, and you don't need a card to sign up." },
+  { q: "What can Synk AI see?", a: "Only what you can see. Each turn it gets a five-minute pass for one person, one workspace and one conversation, so it follows your permissions." },
+  { q: "Will Synk AI change things without asking?", a: "Before it edits an existing ticket, it shows every old and new value and waits for you to choose Confirm. Every action it takes is written to an action log." },
+  { q: "Can I invite people from outside my team?", a: "Yes. Invite them as guests and they see only the channels you choose." },
+  { q: "How do I sign in?", a: "With your email and a password, or with Google, GitHub or Bitbucket. You can turn on two-factor sign-in in Settings." },
+  { q: "Does it work on my phone?", a: "Yes. Synk works in your phone's browser and can be added to your home screen. Messages you write while offline send when you're back online." },
+];
+
+const FAQ_SCHEMA = JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQ.map(({ q, a }) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
+});
 
 const PLAN = ["Chat, tickets, docs and time tracking", "Synk AI in every workspace", "Your whole team, plus guests", "Sign in with Google, GitHub or Bitbucket"];
 
@@ -128,6 +144,14 @@ export default function Landing() {
             <ul>{PLAN.map(item => <li key={item}><Check size={15} aria-hidden="true" />{item}</li>)}</ul>
             <Link href="/create-workspace" className={`${s.cta} ${s.large}`}>Create your workspace <ArrowRight size={16} aria-hidden="true" /></Link>
           </div>
+        </section>
+
+        <section id="faq" className={s.section}>
+          <div className={s.head}><h2>Questions, answered.</h2></div>
+          <div className={s.faq}>
+            {FAQ.map(({ q, a }) => <details key={q}><summary>{q}<Plus size={18} aria-hidden="true" /></summary><p>{a}</p></details>)}
+          </div>
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: FAQ_SCHEMA }} />
         </section>
       </main>
 
