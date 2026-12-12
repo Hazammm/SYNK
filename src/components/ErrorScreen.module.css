@@ -1,18 +1,42 @@
-/* Matches the home page: always dark, with the same jade glow. */
+/* Matches the home page's Studio Blocks style: cream paper, ink outlines and hard offset shadows. */
 .page {
-  --logo-chat: var(--accent); --logo-tool: var(--ink); --logo-check: var(--accent-soft); --logo-fold: var(--accent-border);
-  position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100dvh; overflow: clip; background: #0a0c0b; color: var(--text); color-scheme: dark;
+  --paper: #f6f1e7;
+  --ink: #1b1f1c;
+  --muted: #474d49;
+  --mint: #cdebdd;
+  --butter: #f3dc9a;
+  --jade: #17785f;
+  --display: var(--font-display), var(--font-ui);
+  --logo-chat: var(--jade); --logo-tool: var(--ink); --logo-check: var(--mint); --logo-fold: #a9dcc7;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  font-family: var(--font-ui);
+  font-size: 17px;
+  line-height: 1.55;
 }
-.glow { position: absolute; z-index: -1; top: -160px; left: 50%; width: min(1100px, 140vw); height: 760px; background: radial-gradient(50% 45% at 50% 35%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%); transform: translateX(-50%); pointer-events: none; }
-.header { display: flex; align-items: center; width: min(100% - 48px, 1120px); height: 68px; margin-inline: auto; }
-.header a { display: inline-flex; }
-.main { display: grid; flex: 1; place-content: center; justify-items: center; gap: 14px; padding: 24px 24px 15dvh; text-align: center; animation: synk-rise-in 520ms var(--ease-out); }
-.code { margin: 0; background: linear-gradient(100deg, var(--text) 10%, var(--accent-text) 60%, #b6f0da); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: clamp(72px, 14vw, 140px); font-weight: 600; letter-spacing: -.06em; line-height: 1; }
-.main h1 { margin: 0; font-size: clamp(24px, 3.4vw, 34px); font-weight: 600; letter-spacing: -.035em; }
-.message { max-width: 44ch; margin: 0; color: var(--muted); font-size: 17px; line-height: 1.6; }
-.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 18px; }
-.home, .retry { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border: 1px solid transparent; border-radius: var(--r-pill); font: inherit; font-size: var(--t-md); font-weight: 600; cursor: pointer; transition: background var(--d-base) var(--ease); }
-.home { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, white), 0 8px 24px -8px color-mix(in srgb, var(--accent) 70%, transparent); }
-.home:hover { background: var(--accent-hover); }
-.retry { border-color: var(--border-strong); background: transparent; color: var(--text); }
-.retry:hover { background: var(--fill); }
+.header, .main { width: min(100% - 2 * clamp(18px, 5vw, 48px), 1144px); margin-inline: auto; }
+.header { padding-block: 20px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; color: inherit; font-family: var(--display); font-size: 24px; font-weight: 800; letter-spacing: -0.03em; text-decoration: none; }
+.main { display: flex; flex: 1; flex-direction: column; align-items: flex-start; justify-content: center; padding-block: 40px 14dvh; }
+.code { margin: 0 0 32px; padding: 12px 26px; border: 2px solid var(--ink); border-radius: 18px; background: var(--butter); box-shadow: 5px 5px 0 var(--ink); font-family: var(--display); font-size: clamp(56px, 9vw, 112px); font-weight: 800; line-height: 1; letter-spacing: -0.04em; transform: rotate(-3deg); }
+.main h1 { max-width: 18ch; margin: 0; font-family: var(--display); font-size: clamp(40px, 6vw, 80px); font-weight: 800; line-height: 0.98; letter-spacing: -0.045em; text-wrap: balance; }
+.message { max-width: 48ch; margin: 20px 0 0; color: var(--muted); font-size: clamp(17px, 1.5vw, 20px); text-wrap: pretty; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 26px; border: 2px solid var(--ink); border-radius: 14px; color: var(--ink); font: inherit; font-size: 18px; font-weight: 600; text-decoration: none; cursor: pointer; transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out); }
+.button:focus-visible, .brand:focus-visible { outline: 3px solid var(--jade); outline-offset: 3px; }
+.primary { background: var(--ink); color: var(--paper); box-shadow: 5px 5px 0 var(--jade); }
+.primary:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--jade); }
+.secondary { background: #fff; }
+.secondary:hover { transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--ink); }
+.button:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--jade); }
+
+@media (prefers-reduced-motion: reduce) {
+  .button { transition: none; }
+  .button:hover, .button:active { transform: none; }
+}
