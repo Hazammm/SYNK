@@ -1,10 +1,7 @@
 import Link from "next/link";
-import { Bricolage_Grotesque } from "next/font/google";
 import { LogoMark } from "@/components/Logo";
+import { display } from "@/lib/fonts";
 import styles from "./Landing.module.css";
-
-// Display face for the home page only; the app keeps Geist.
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap", axes: ["opsz"] });
 
 // Competitor names appear as plain text only (no logos). Claims about Synk describe features that exist today.
 const TABS = [["Slack", "chat"], ["Jira", "tickets"], ["Notion", "docs"], ["Toggl", "time"]];
