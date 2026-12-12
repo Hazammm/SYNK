@@ -6,11 +6,11 @@ import { useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { Building2, Eye, EyeOff, FolderKanban, Mail, UserRound, X } from "lucide-react";
 import { Button, Input } from "@/components/Primitives";
-import AuthThemeCorner from "@/components/AuthThemeCorner";
-import Logo from "@/components/Logo";
+import { LogoMark } from "@/components/Logo";
+import { display } from "@/lib/fonts";
 import { emailSchema } from "@/lib/validation";
 import { messageOf, request } from "@/features/chat/client";
-import styles from "@/components/Auth.module.css";
+import styles from "@/components/StudioAuth.module.css";
 
 const steps = ["Admin account", "Workspace", "Invite teammates"];
 
@@ -147,9 +147,10 @@ export default function CreateWorkspaceWizard({ googleMode, googleName = "", goo
 
   const strength = passwordStrength(password);
 
-  return <main className={styles.authPage}>
-    <Link href="/" className={styles.wordmark} aria-label="Synk home"><Logo size={22} /></Link>
+  return <main className={`${styles.authPage} ${display.variable}`} data-theme="light">
+    <header className={styles.header}><Link href="/" aria-label="Synk home" className={styles.brand}><LogoMark size={26} /><span>Synk</span></Link></header>
     <section className={`${styles.authCard} ${styles.wizardCard}`}>
+      <p className={styles.sticker}>Free while we&apos;re in beta</p>
       <h1>Create your workspace</h1>
       <p className={styles.tagline}>Set up your team&apos;s home on Synk.</p>
       <ol className={styles.wizardSteps} aria-label="Workspace setup progress">
@@ -214,6 +215,5 @@ export default function CreateWorkspaceWizard({ googleMode, googleName = "", goo
       </form>
       {!signedIn && <p className={styles.switch}>Already have an account? <Link href="/login">Sign in</Link></p>}
     </section>
-    <AuthThemeCorner />
   </main>;
 }

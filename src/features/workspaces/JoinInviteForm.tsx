@@ -6,7 +6,7 @@ import { signIn } from "next-auth/react";
 import { Eye, EyeOff, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { Button, Input } from "@/components/Primitives";
 import { messageOf, request } from "@/features/chat/client";
-import styles from "@/components/Auth.module.css";
+import styles from "@/components/StudioAuth.module.css";
 
 export default function JoinInviteForm({ token, email }: { token: string; email: string }) {
   const router = useRouter();

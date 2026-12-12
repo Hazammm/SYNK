@@ -5,10 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { Eye, EyeOff, LockKeyhole, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button, Input } from "@/components/Primitives";
-import AuthThemeCorner from "@/components/AuthThemeCorner";
-import Logo from "@/components/Logo";
+import { LogoMark } from "@/components/Logo";
+import { display } from "@/lib/fonts";
 import { messageOf, request } from "@/features/chat/client";
-import styles from "@/components/Auth.module.css";
+import styles from "@/components/StudioAuth.module.css";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -160,9 +160,10 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <main className={styles.authPage}>
-      <Link href="/" className={styles.wordmark} aria-label="Synk home"><Logo size={22} /></Link>
+    <main className={`${styles.authPage} ${display.variable}`} data-theme="light">
+      <header className={styles.header}><Link href="/" aria-label="Synk home" className={styles.brand}><LogoMark size={26} /><span>Synk</span></Link></header>
       <section className={styles.authCard}>
+        <p className={styles.sticker}>Almost there</p>
         <h1>Create new password</h1>
         <p className={styles.tagline}>
           Choose a strong password with at least 10 characters.
@@ -174,7 +175,6 @@ export default function ResetPasswordPage() {
           <Link href="/login">Back to log in</Link>
         </p>
       </section>
-      <AuthThemeCorner />
     </main>
   );
 }
