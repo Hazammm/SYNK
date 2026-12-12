@@ -21,7 +21,7 @@ export default function Logo({ size = 22, className }: { size?: number; classNam
   return (
     <span className={className} style={{ display: "inline-flex", alignItems: "center", gap: Math.round(font * 0.32), color: "var(--text)", fontWeight: 600, fontSize: font, letterSpacing: "-0.03em", lineHeight: 1 }}>
       <LogoMark size={Math.round(font * 0.92)} />
-      <span>synk</span>
+      <span>Synk</span>
     </span>
   );
 }

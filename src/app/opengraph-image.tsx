@@ -23,7 +23,7 @@ export default function OpengraphImage() {
             <path fill="#2f8c70" d="m400 532 92 92h-80a12 12 0 0 1-12-12Z" />
             <path fill={INK} d="M532 532h280a280 280 0 0 1-280 280Z" />
           </svg>
-          <span style={{ fontSize: 52, fontWeight: 700, letterSpacing: "-0.03em" }}>synk</span>
+          <span style={{ fontSize: 52, fontWeight: 700, letterSpacing: "-0.03em" }}>Synk</span>
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
