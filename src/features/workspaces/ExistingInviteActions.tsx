@@ -7,7 +7,7 @@ import { useState } from "react";
 import { signOut } from "next-auth/react";
 import { Button } from "@/components/Primitives";
 import { messageOf, request } from "@/features/chat/client";
-import styles from "@/components/Auth.module.css";
+import styles from "@/components/StudioAuth.module.css";
 
 export function ExistingInviteJoin({ token }: { token: string }) {
   const router = useRouter();

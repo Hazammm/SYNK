@@ -69,10 +69,11 @@
 .legal a { font-weight: 500; text-decoration-thickness: 1px; }
 
 /* Main buttons: ink with the green hard shadow, pressed flat when clicked */
-.authCard .submit, .authCard .wizardPrimary, .linkButton[data-variant="primary"] { min-height: 54px; border: 2px solid var(--ink); border-radius: 14px; background: var(--ink); color: var(--paper); box-shadow: 5px 5px 0 var(--jade); font-size: 17px; font-weight: 600; text-decoration: none; transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out); }
+.authCard .submit, .authCard .wizardPrimary, .authCard .inviteSignIn, .linkButton[data-variant="primary"] { min-height: 54px; border: 2px solid var(--ink); border-radius: 14px; background: var(--ink); color: var(--paper); box-shadow: 5px 5px 0 var(--jade); font-size: 17px; font-weight: 600; text-decoration: none; transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out); }
 .authCard .submit { width: 100%; }
-.authCard .submit:hover:not(:disabled), .authCard .wizardPrimary:hover:not(:disabled), .linkButton[data-variant="primary"]:hover { border-color: var(--ink); background: var(--ink); transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--jade); }
-.authCard .submit:active:not(:disabled), .authCard .wizardPrimary:active:not(:disabled), .linkButton[data-variant="primary"]:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--jade); }
+.authCard .inviteSignIn { display: flex; align-items: center; justify-content: center; }
+.authCard .submit:hover:not(:disabled), .authCard .wizardPrimary:hover:not(:disabled), .authCard .inviteSignIn:hover, .linkButton[data-variant="primary"]:hover { border-color: var(--ink); background: var(--ink); transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--jade); }
+.authCard .submit:active:not(:disabled), .authCard .wizardPrimary:active:not(:disabled), .authCard .inviteSignIn:active, .linkButton[data-variant="primary"]:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--jade); }
 
 /* Quieter buttons: white with an ink outline */
 .providerButton, .linkButton, .wizardActions button, .emailRow > button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; padding: 0 18px; border: 2px solid var(--ink); border-radius: 13px; background: #fff; box-shadow: none; color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform 140ms var(--ease-out), box-shadow 140ms var(--ease-out); }
@@ -81,7 +82,7 @@
 .linkButton { width: 100%; }
 .providerButton:hover:not(:disabled), .linkButton:hover, .wizardActions button:hover:not(:disabled), .emailRow > button:hover:not(:disabled) { border-color: var(--ink); background: #fff; transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--ink); }
 .providerButton:active:not(:disabled), .linkButton:active, .wizardActions button:active:not(:disabled), .emailRow > button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
-.authCard button:focus-visible, .linkButton:focus-visible { outline: 3px solid var(--jade); outline-offset: 3px; }
+.authCard button:focus-visible, .linkButton:focus-visible, .inviteSignIn:focus-visible { outline: 3px solid var(--jade); outline-offset: 3px; }
 .authCard button:disabled { opacity: .6; cursor: not-allowed; }
 
 /* Sign-in providers: each brand's mark and name, side by side */
@@ -147,5 +148,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .authCard, .wizardFields { animation: none; }
-  .authCard button, .linkButton { transform: none !important; transition: none; }
+  .authCard button, .linkButton, .authCard .inviteSignIn { transform: none !important; transition: none; }
 }
