@@ -4,10 +4,10 @@ import Link from "next/link";
 import { useState } from "react";
 import { Mail, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Button, Input } from "@/components/Primitives";
-import AuthThemeCorner from "@/components/AuthThemeCorner";
-import Logo from "@/components/Logo";
+import { LogoMark } from "@/components/Logo";
+import { display } from "@/lib/fonts";
 import { messageOf, request } from "@/features/chat/client";
-import styles from "@/components/Auth.module.css";
+import styles from "@/components/StudioAuth.module.css";
 
 export default function ForgotPasswordPage() {
   const [busy, setBusy] = useState(false);
@@ -36,9 +36,10 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <main className={styles.authPage}>
-      <Link href="/" className={styles.wordmark} aria-label="Synk home"><Logo size={22} /></Link>
+    <main className={`${styles.authPage} ${display.variable}`} data-theme="light">
+      <header className={styles.header}><Link href="/" aria-label="Synk home" className={styles.brand}><LogoMark size={26} /><span>Synk</span></Link></header>
       <section className={styles.authCard}>
+        <p className={styles.sticker}>No worries</p>
         <h1>Reset your password</h1>
         <p className={styles.tagline}>
           {submitted
@@ -88,7 +89,6 @@ export default function ForgotPasswordPage() {
           </Link>
         </p>
       </section>
-      <AuthThemeCorner />
     </main>
   );
 }
