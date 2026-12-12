@@ -94,8 +94,8 @@ export async function sendWorkspaceInvite({ adminName, workspaceName, email, tok
               <td style="padding:0 0 18px 4px;">
                 <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td align="center" width="34" height="34" style="width:34px;height:34px;border-radius:9px;background-color:#2563eb;color:#ffffff;font-size:21px;font-weight:bold;">s</td>
-                    <td style="padding-left:10px;color:#172033;font-size:21px;font-weight:bold;letter-spacing:-0.5px;">synk</td>
+                    <td align="center" width="34" height="34" style="width:34px;height:34px;border-radius:9px;background-color:#2563eb;color:#ffffff;font-size:21px;font-weight:bold;">S</td>
+                    <td style="padding-left:10px;color:#172033;font-size:21px;font-weight:bold;letter-spacing:-0.5px;">Synk</td>
                   </tr>
                 </table>
               </td>
@@ -175,8 +175,8 @@ export async function sendWelcomeEmail({ email, name, workspaceId, workspaceName
               <td style="padding:0 0 18px 4px;">
                 <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td align="center" width="34" height="34" style="width:34px;height:34px;border-radius:9px;background-color:#2563eb;color:#ffffff;font-size:21px;font-weight:bold;">s</td>
-                    <td style="padding-left:10px;color:#172033;font-size:21px;font-weight:bold;letter-spacing:-0.5px;">synk</td>
+                    <td align="center" width="34" height="34" style="width:34px;height:34px;border-radius:9px;background-color:#2563eb;color:#ffffff;font-size:21px;font-weight:bold;">S</td>
+                    <td style="padding-left:10px;color:#172033;font-size:21px;font-weight:bold;letter-spacing:-0.5px;">Synk</td>
                   </tr>
                 </table>
               </td>
@@ -288,8 +288,8 @@ export async function sendPasswordResetEmail(
               <td style="padding:0 0 18px 4px;">
                 <table role="presentation" cellspacing="0" cellpadding="0" border="0">
                   <tr>
-                    <td align="center" width="34" height="34" style="width:34px;height:34px;border-radius:9px;background-color:#2563eb;color:#ffffff;font-size:21px;font-weight:bold;">s</td>
-                    <td style="padding-left:10px;color:#172033;font-size:21px;font-weight:bold;letter-spacing:-0.5px;">synk</td>
+                    <td align="center" width="34" height="34" style="width:34px;height:34px;border-radius:9px;background-color:#2563eb;color:#ffffff;font-size:21px;font-weight:bold;">S</td>
+                    <td style="padding-left:10px;color:#172033;font-size:21px;font-weight:bold;letter-spacing:-0.5px;">Synk</td>
                   </tr>
                 </table>
               </td>
