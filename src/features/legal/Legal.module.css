@@ -1,16 +1,44 @@
-/* Privacy policy and terms: one readable column, set like a document. */
-.page { min-height: 100dvh; background: var(--bg); color: var(--text); }
-.top, .body, .footer { width: min(100% - 48px, 720px); margin-inline: auto; }
-.top { display: flex; align-items: center; justify-content: space-between; padding: 24px 0; }
-.top nav, .footer { display: flex; flex-wrap: wrap; gap: 20px; }
-.top nav a, .footer a { color: var(--muted); font-size: var(--t-base); text-decoration: none; }
-.top nav a:hover, .footer a:hover { color: var(--text); }
-.body { padding: 24px 0 48px; line-height: 1.65; }
-.body h1 { margin: 0 0 4px; font-size: clamp(28px, 4vw, 36px); letter-spacing: -0.02em; }
-.updated { margin: 0 0 32px; color: var(--muted); font-size: var(--t-sm); }
-.body h2 { margin: 32px 0 8px; font-size: var(--t-lg); }
-.body p, .body ul { margin: 0 0 12px; color: var(--text); }
+/* Privacy policy and terms: one readable column on a white card, in the home page's Studio Blocks style. */
+.page {
+  --paper: #f6f1e7;
+  --ink: #1b1f1c;
+  --muted: #474d49;
+  --mint: #cdebdd;
+  --butter: #f3dc9a;
+  --jade: #17785f;
+  --display: var(--font-display), var(--font-ui);
+  --logo-chat: var(--jade); --logo-tool: var(--ink); --logo-check: var(--mint); --logo-fold: #a9dcc7;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  font-family: var(--font-ui);
+  font-size: 17px;
+  line-height: 1.65;
+}
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; width: min(100% - 2 * clamp(18px, 5vw, 48px), 1144px); margin-inline: auto; padding-block: 20px; }
+.brand { display: inline-flex; align-items: center; gap: 8px; color: inherit; font-family: var(--display); font-size: 24px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.55; text-decoration: none; }
+.top nav { display: flex; gap: 8px; }
+.top nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 2px solid transparent; border-radius: 999px; color: inherit; font-size: 15px; font-weight: 600; text-decoration: none; }
+.top nav a:hover { border-color: var(--ink); }
+.top nav a[aria-current] { border-color: var(--ink); background: var(--mint); }
+
+.body { position: relative; width: min(100% - 32px, 800px); margin: 32px auto 0; padding: clamp(40px, 6vw, 60px) clamp(22px, 6vw, 60px) clamp(28px, 5vw, 48px); border: 2px solid var(--ink); border-radius: 26px; background: #fff; box-shadow: 8px 8px 0 var(--ink); }
+.body .updated { position: absolute; top: -19px; right: 26px; margin: 0; padding: 5px 14px; border: 2px solid var(--ink); border-radius: 999px; background: var(--butter); font-size: 14px; font-weight: 600; line-height: 1.5; transform: rotate(2deg); }
+.body h1 { margin: 0 0 24px; font-family: var(--display); font-size: clamp(38px, 6vw, 60px); font-weight: 800; letter-spacing: -0.045em; line-height: 1; }
+.body h2 { margin: 36px 0 8px; font-family: var(--display); font-size: 24px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.2; }
+.body p, .body ul { margin: 0 0 14px; }
 .body ul { padding-inline-start: 22px; }
-.body li + li { margin-top: 6px; }
-.body a { color: var(--accent-text); text-underline-offset: 2px; }
-.footer { padding: 24px 0 40px; border-top: 1px solid var(--border); }
+.body li::marker { color: var(--jade); }
+.body li + li { margin-top: 8px; }
+.body a { color: inherit; font-weight: 600; text-decoration: underline; text-decoration-color: var(--jade); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.body a:hover, .footer a:hover { color: var(--jade); }
+.page a:focus-visible { outline: 3px solid var(--jade); outline-offset: 3px; }
+
+.footer { display: flex; flex-wrap: wrap; gap: 4px 28px; width: min(100% - 32px, 800px); margin: 64px auto 0; padding: 8px 0 32px; border-top: 2px solid var(--ink); }
+.footer a { padding: 10px 0; color: inherit; font-size: 16px; font-weight: 500; text-decoration: none; }
+
+@media (max-width: 480px) {
+  .body { border-radius: 22px; box-shadow: 6px 6px 0 var(--ink); }
+}
