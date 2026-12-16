@@ -82,7 +82,6 @@ flowchart LR
 | Docs | Nested Markdown pages per project, formatting toolbar and preview, clickable checklists, edit-conflict protection, PostgreSQL full-text search |
 | Code hosts | GitHub and Bitbucket repositories linked to a project. A pull request that names a ticket key in its title or branch appears on that ticket with its status, kept current by signed webhooks or a manual sync. A merged pull request offers to move the ticket to Done. Opened, merged and declined pull requests can be posted to a chosen channel |
 | Time | One running timer per person (server clock, 24-hour cap), manual entries, a weekly report by day, ticket and person, CSV export |
-| Overview and alerts | Your open, overdue and recently completed tickets, active sprints, and live alerts for assignments, comments, mentions, direct messages, thread replies and reactions, with optional browser notifications. Each alert type can be turned off, alerts can be paused, and focus mode pauses them while showing a status. Keyword alerts, daily quiet hours, and an email for mentions left unread |
 | Admin and apps | Rename the workspace, see usage (members, active people, messages, tickets), download a JSON export, set message retention and legal hold, search all messages for investigations and read an audit log of administrative changes. An app directory shows which integrations are set up, and Synk can be installed as an app. Incoming webhooks let other services post into a channel |
 
 
