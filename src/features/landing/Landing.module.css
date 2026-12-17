@@ -49,7 +49,7 @@
 .heroText { flex: 999 1 540px; min-width: 0; }
 .badge { display: inline-flex; margin: 0 0 20px; padding: 6px 14px; border: 2px solid var(--ink); border-radius: 999px; background: var(--butter); font-size: 14px; font-weight: 600; transform: rotate(-2deg); }
 .heroText h1 { margin: 0; font-family: var(--display); font-size: clamp(50px, 7.2vw, 104px); font-weight: 800; line-height: 0.95; letter-spacing: -0.045em; text-wrap: balance; }
-.nowrap { white-space: nowrap; }
+.heroText h1 span { display: block; }
 .lead { max-width: 50ch; margin: 24px 0 0; color: var(--muted); font-size: clamp(17px, 1.5vw, 20px); text-wrap: pretty; }
 .actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
 
