@@ -139,6 +139,7 @@ export default function Landing() {
             <a href="https://github.com/Hazammm/SYNK/issues" target="_blank" rel="noreferrer">Contact</a>
             <Link href="/login">Sign in</Link>
           </nav>
+          <p className={styles.trademarks}>Slack, Jira, Notion and Toggl are trademarks of their owners. Synk isn&apos;t affiliated with them.</p>
         </div>
       </footer>
     </div>

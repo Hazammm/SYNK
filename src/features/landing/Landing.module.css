@@ -118,7 +118,8 @@
 .footer { margin-top: clamp(88px, 11vw, 140px); overflow: hidden; border-top: 2px solid var(--ink); }
 .footerInner { padding-top: clamp(28px, 4vw, 48px); }
 .wordmark { margin: 0; padding-bottom: 0.24em; font-family: var(--display); font-size: clamp(110px, 27vw, 390px); font-weight: 800; line-height: 0.82; letter-spacing: -0.06em; text-shadow: 0.022em 0.022em 0 var(--jade); user-select: none; }
-.footerNav { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 6px 0 28px; border-top: 2px solid var(--ink); font-weight: 500; }
+.footerNav { display: flex; flex-wrap: wrap; gap: 4px 28px; padding: 6px 0 4px; border-top: 2px solid var(--ink); font-weight: 500; }
+.trademarks { margin: 0; padding-bottom: 28px; color: var(--muted); font-size: 14px; }
 
 @media (max-width: 720px) {
   .nav { display: none; }
