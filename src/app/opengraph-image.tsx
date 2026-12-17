@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 
 // The preview card shown when a Synk link is shared in chat apps and social posts.
 // It mirrors the home page's Studio Blocks style: cream paper, ink outlines, hard shadows and the same headline.
-export const alt = "Synk: Group projects, minus the group-chat chaos.";
+export const alt = "Slack, Jira, Notion, Toggl. Or just Synk.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -11,14 +11,14 @@ const INK = "#1b1f1c";
 const JADE = "#17785f";
 const MINT = "#cdebdd";
 const BUTTER = "#f3dc9a";
-const HEADLINE = "Group projects, minus the group-chat chaos.";
+const HEADLINE = ["Slack, Jira, Notion, Toggl.", "Or just Synk."];
 const BADGE = "Free while we're in beta";
 const CHIPS = [["Chat", MINT], ["Tickets", BUTTER], ["Docs", "#ffffff"], ["Time", MINT]];
 
 // Bricolage Grotesque ExtraBold, trimmed to the letters on this card. If Google Fonts can't be reached while
 // the card is built, it falls back to the default font instead of failing the build.
 async function displayFont() {
-  const text = encodeURIComponent(["Synk", "Synk AI", HEADLINE, BADGE, ...CHIPS.map(([label]) => label)].join(""));
+  const text = encodeURIComponent(["Synk", "Synk AI", ...HEADLINE, BADGE, ...CHIPS.map(([label]) => label)].join(""));
   const css = await (await fetch(`https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@800&text=${text}`)).text();
   const file = css.match(/src: url\((.+?)\) format\('(?:opentype|truetype)'\)/)?.[1];
   if (!file) throw new Error("Google Fonts sent no font file");
@@ -45,7 +45,7 @@ export default async function OpengraphImage() {
           <div style={{ display: "flex", padding: "10px 24px", border: `3px solid ${INK}`, borderRadius: 999, background: BUTTER, fontSize: 26, transform: "rotate(-3deg)" }}>{BADGE}</div>
         </div>
 
-        <div style={{ display: "flex", maxWidth: 1000, fontSize: 92, lineHeight: 0.95, letterSpacing: "-4px" }}>{HEADLINE}</div>
+        <div style={{ display: "flex", flexDirection: "column", fontSize: 86, lineHeight: 1, letterSpacing: "-4px" }}>{HEADLINE.map(line => <span key={line}>{line}</span>)}</div>
 
         <div style={{ display: "flex", gap: 18 }}>
           {CHIPS.map(([label, fill]) => (

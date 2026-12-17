@@ -21,12 +21,12 @@ const RULES = [
 
 const STEPS = [
   { title: "Make a workspace", text: "Sign up with email, Google, GitHub or Bitbucket." },
-  { title: "Invite your team", text: "Send invites by email. Add your supervisor or client as a guest." },
+  { title: "Invite your team", text: "Send invites by email. Add a client as a guest." },
   { title: "Start a project", text: "You get a board, a backlog and a docs tree. Add your first ticket." },
 ];
 
 const FAQ = [
-  { q: "Can our supervisor see everything?", a: "Only if you want. Add them as a guest and they see just the channels you choose." },
+  { q: "Can our clients see everything?", a: "Only if you want. Add them as a guest and they see just the channels you choose." },
   { q: "Does it work on our phones?", a: "Yes, in the browser, and you can add it to your home screen. Offline messages send later." },
   { q: "Is it in Urdu?", a: "Menus and settings come in English or Urdu (اردو). Messages show as you wrote them." },
   { q: "Will Synk AI do our work for us?", a: "It finds things and handles the busywork, like filing tickets and drafting pages. The real work is still yours." },
@@ -62,7 +62,7 @@ export default function Landing() {
         <section className={styles.hero}>
           <div className={styles.heroText}>
             <p className={styles.badge}>Free while we&apos;re in beta</p>
-            <h1>Group projects, minus the <span className={styles.nowrap}>group-chat</span> chaos.</h1>
+            <h1>Slack, Jira, Notion, Toggl. <span>Or just Synk.</span></h1>
             <p className={styles.lead}>Synk gives your team one place for chat, tickets, docs and hours, plus Synk AI to find things and do the boring bits. It asks before it changes anything.</p>
             <div className={styles.actions}>
               <Link href={START} className={`${styles.button} ${styles.primary}`}>Make a workspace</Link>
@@ -83,7 +83,7 @@ export default function Landing() {
         </section>
 
         <section id="tabs" className={styles.section}>
-          <h2>Close four tabs. Open one.</h2>
+          <h2>Everything your team needs, in one tab.</h2>
           <ul className={styles.tabs} aria-label="Tools Synk replaces">
             {TABS.map(([tool, job]) => <li key={tool}><s>{tool}, for {job}</s><span aria-hidden="true">×</span></li>)}
             <li className={styles.synkTab}>Synk, for all four</li>
