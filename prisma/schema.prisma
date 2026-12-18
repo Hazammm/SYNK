@@ -230,6 +230,13 @@ model Workspace {
   // SCIM provisioning: the hash of the identity provider's bearer token, and the admin who made it.
   scimTokenHash        String?            @unique
   scimTokenById        String?
+  // Billing through Stripe, copied from the Stripe subscription whenever Stripe reports a change.
+  // Pro while the status is active, trialing or past_due (see src/features/billing/service.ts).
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  subscriptionStatus   String?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
   createdById          String
   createdAt            DateTime           @default(now())
   createdBy            User               @relation("WorkspaceCreator", fields: [createdById], references: [id], onDelete: Restrict)

@@ -6,6 +6,7 @@ import { Download } from "lucide-react";
 import { Button, Input, SkeletonList } from "@/components/Primitives";
 import { messageOf, request } from "@/lib/client-http";
 import { Section, useSaving } from "@/features/account/PersonalSettings";
+import BillingSettings from "@/features/billing/BillingSettings";
 import styles from "@/features/account/Settings.module.css";
 
 type Settings = { id: string; name: string; invitePolicy: "ADMINS" | "EVERYONE"; allowedEmailDomains: string[]; requireGoogleSignIn: boolean; messageRetentionDays: number | null; legalHold: boolean };
@@ -75,6 +76,7 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
       </label>
       {join.feedback}
     </Section>
+    <BillingSettings workspaceId={workspaceId} />
     <EmojiAdmin workspaceId={workspaceId} />
     <Section title="Usage" description="Activity in this workspace. Deleted messages are not counted.">
       {!analytics ? <SkeletonList label="Loading usage…" rows={2} height={72} /> : <>
