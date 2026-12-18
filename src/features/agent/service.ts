@@ -4,6 +4,7 @@ import { AppError } from "../../lib/errors";
 import { mintAgentToken } from "../../lib/agent-token";
 import { requireWorkspace } from "../../lib/permissions";
 import { agentChatSchema, idSchema } from "../../lib/validation";
+import { assertAiAllowance } from "../billing/service";
 import { buildAgentContext } from "./context";
 import { callAgent, forgetAgentThreads, type AgentClient, type ForgetThreads } from "./client";
 import type { AgentAction, AgentMessage, AgentPending, ChatTurn, ConversationDetail, ConversationSummary } from "../../lib/agent-types";
@@ -97,6 +98,7 @@ async function say(userId: string, existing: ConversationRecord | null, workspac
   if (existing && await db.conversationMessage.count({ where: { conversationId: existing.id, pendingStatus: "PENDING" } })) {
     throw new AppError(409, "Confirm or cancel the pending change before sending another message.");
   }
+  await assertAiAllowance(existing?.workspaceId ?? workspaceId!);
   const conversation = existing ?? await db.conversation.create({ data: { userId, workspaceId: workspaceId!, title: text.length > TITLE_LENGTH ? `${text.slice(0, TITLE_LENGTH - 1)}…` : text } });
   const question = await db.conversationMessage.create({ data: { conversationId: conversation.id, role: "USER", body: text } });
   try {
