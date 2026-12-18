@@ -65,6 +65,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `GOOGLE_API_KEY` | For the AI agent | Google AI Studio key for the default Gemini model. |
 | `LLM_MODEL` | No | Model as `<provider>:<model>`, or several separated by commas, tried in order. Defaults to a list of free Gemini models, best first. |
 | `SEED_DEMO_PASSWORD` | Only for `npm run db:seed` | Password for the demo accounts. |
+| `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | No | Turn on the Free and Pro plans, paid through Stripe. See [Billing with Stripe](#billing-with-stripe-optional). |
 
 ## Email delivery (Mailtrap)
 
@@ -129,6 +130,18 @@ Before the first evaluation, create its output folder: `mkdir -p agent/evals/res
 The agent listens on `127.0.0.1:8000`. It receives only `AI_SERVICE_SECRET`, `GOOGLE_API_KEY`, `LLM_MODEL`, `NEXTJS_API_URL` and `AGENT_DATA_DIR`. It never receives the database URL or `NEXTAUTH_SECRET`. `NEXTJS_API_URL` defaults to `http://host.docker.internal:3000`, because the Next.js server runs on the host. Model memory is stored in the `synk_agent` Docker volume.
 
 Without these settings, the rest of Synk works normally and the panel says the assistant is not set up. Free Gemini tiers cap daily requests, which can stop a full evaluation run. See [ai-agent.md](ai-agent.md) and [ai-agent-eval.md](ai-agent-eval.md).
+
+## Billing with Stripe (optional)
+
+With Stripe set up, each workspace is on the **Free** plan (50 Synk AI messages in any 24 hours) or **Pro** (no limit). An admin upgrades under **Settings**, **Workspace admin**, **Plan**: Synk opens a Stripe Checkout page, and Stripe tells Synk about the payment through a signed webhook. Card changes, invoices and cancelling happen in Stripe's billing portal. Without these settings there are no plans and nothing is limited.
+
+1. In the [Stripe dashboard](https://dashboard.stripe.com), work in **test mode** or a **sandbox**, where no real money moves.
+2. **Product catalog**: add a product called Synk Pro with a recurring monthly price. Copy the price ID (`price_...`) into `STRIPE_PRICE_ID`.
+3. **Developers**, **API keys**: copy the secret key (`sk_test_...`) into `STRIPE_SECRET_KEY`.
+4. **Developers**, **Webhooks**: add the endpoint `<NEXTAUTH_URL>/api/billing/webhook` with the events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated` and `customer.subscription.deleted`. Copy its signing secret (`whsec_...`) into `STRIPE_WEBHOOK_SECRET`.
+5. **Settings**, **Billing**, **Customer portal**: save the settings once, so the portal can open.
+
+In test mode, pay with card `4242 4242 4242 4242`, any future date and any CVC. Stripe's [test cards](https://docs.stripe.com/testing) also cover declines and failed renewals. Every webhook call is checked against its signature, and the subscription is then read back from Stripe, so repeated or out-of-order events still end in the right plan. A failed renewal keeps Pro while Stripe retries the card (`past_due`); the workspace goes back to Free when Stripe gives up or the subscription ends.
 
 ## Demo seed data (optional)
 
