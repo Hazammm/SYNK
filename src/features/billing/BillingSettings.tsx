@@ -49,7 +49,6 @@ export default function BillingSettings({ workspaceId }: { workspaceId: string }
       {!pro && <Button variant="primary" disabled={saving.busy} onClick={() => open("billing")}>Upgrade to Pro</Button>}
       {billing.hasCustomer && <Button disabled={saving.busy} onClick={() => open("billing/portal")}>{pro ? "Manage billing" : "Billing history"}</Button>}
     </div>
-    {billing.testMode && <p className={styles.hint}>Stripe test mode: no real money is charged. Pay with card 4242 4242 4242 4242, any future date and any CVC.</p>}
     {saving.feedback}
   </Section>;
 }
