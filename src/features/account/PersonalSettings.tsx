@@ -23,9 +23,9 @@ export function useSaving(): Saving {
   return { busy, run, feedback: <>{error && <p role="alert" className={styles.error}>{error}</p>}<p role="status" className={styles.notice}>{notice}</p></> };
 }
 
-export function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+export function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   const id = `${title}-heading`.replace(/\s+/g, "-");
-  return <section className={styles.card} aria-labelledby={id}><h2 id={id}>{title}</h2><p className={styles.muted}>{description}</p>{children}</section>;
+  return <section className={styles.card} aria-labelledby={id}><h2 id={id}>{title}</h2>{description && <p className={styles.muted}>{description}</p>}{children}</section>;
 }
 
 const TIME_ZONES = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];

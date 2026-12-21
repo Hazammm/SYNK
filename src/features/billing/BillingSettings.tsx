@@ -38,7 +38,7 @@ export default function BillingSettings({ workspaceId }: { workspaceId: string }
   // Without Stripe set up there are no plans: every workspace has every feature.
   if (!billing?.enabled) return null;
   const pro = billing.plan === "PRO";
-  return <Section title="Plan" description={pro ? "Pro: unlimited Synk AI messages." : `Free: ${billing.aiMessageLimit} Synk AI messages a day. Pro removes the limit. Stripe shows the price before you pay.`}>
+  return <Section title="Plan" description={pro ? undefined : `Free: ${billing.aiMessageLimit} Synk AI messages a day. Pro removes the limit. Stripe shows the price before you pay.`}>
     <p>
       <strong>{pro ? "Pro" : "Free"}</strong>{" "}
       {pro && billing.currentPeriodEnd && (billing.cancelAtPeriodEnd ? `ends on ${day(billing.currentPeriodEnd)}, then the workspace goes back to Free.` : `renews on ${day(billing.currentPeriodEnd)}.`)}
