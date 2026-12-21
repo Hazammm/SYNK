@@ -15,7 +15,7 @@ Presented in the **Campus Eats (Demo)** workspace: a made-up student team buildi
 | Time | Show | Do | Say |
 |---|---|---|---|
 | 0:00 | The problem | **Overview** | "Teams keep chat, tickets, docs and timesheets in four tools, and the links between them get lost. Synk keeps them in one place, with one set of permissions." |
-| 0:45 | Chat | **Home**, **#launch**. Point out the mention, the poll, the pinned decision and the **Pages** panel. Reply to Ayesha. | "Ayesha is asking me to train the cafeteria staff. The decision and the checklist sit next to the conversation." |
+| 0:45 | Chat | **Home**, **#launch**. Point out the mention, the poll, the pinned decision and the **Pages** panel. Reply to Nimra. | "Nimra is asking me to train the cafeteria staff. The decision and the checklist sit next to the conversation." |
 | 1:45 | Chat to ticket | Open **#support** and send: `Students report a bug: the order total is wrong`. Open **Board**. | "A workflow rule watches this channel. The word 'bug' just opened a ticket, and nobody filled in a form." |
 | 2:45 | Issue tracking | On **Board**, open **EAT-6**. Show the comments and due date, then press **Start timer**. Open **Reports** for the burndown. | "This is our launch blocker. I can log time on it right here, and the sprint report builds itself." |
 | 4:00 | Docs and time | **Docs**, **Project brief**: click a ticket key. Then **Time**. | "A ticket key is the same ticket everywhere: in chat, on the board and in a page." |
