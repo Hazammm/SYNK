@@ -65,6 +65,7 @@ async function build() {
   await db.project.deleteMany({ where: { workspaceId: workspace.id, key: "GEN" } });
   await db.membership.createMany({ data: team.map(user => ({ workspaceId: workspace.id, userId: user.id, role: "MEMBER" as const })) });
   const general = (await listChannels(owner.id, workspace.id)).find(channel => channel.isDefault)!;
+  await db.channel.update({ where: { id: general.id }, data: { topic: "Team news and announcements" } });
   const open = (name: string, topic: string) => createChannel(owner.id, workspace.id, { name, topic, type: "PUBLIC" });
   const launch = await open("launch", "Campus launch: Monday after next");
   const design = await open("design", "Screens, flows and feedback");
@@ -137,7 +138,7 @@ async function build() {
   const chart = await add(staffBoard, caf.second.id, 6, { title: "Orders per hour chart", who: owner.id, column: "doing", priority: "HIGH", due: -2 });
   const csv = await add(staffBoard, caf.second.id, 6, { title: "Export the day's orders as CSV", who: owner.id, due: 5 });
   const stock = await add(staffBoard, caf.second.id, 6, { title: "Low-stock alerts", who: ali.id, column: "doing", due: 4 });
-  await add(staffBoard, caf.second.id, 6, { title: "Dashboard colours and layout", who: nimra.id, column: "review", due: 3 });
+  const layout = await add(staffBoard, caf.second.id, 6, { title: "Dashboard colours and layout", who: nimra.id, column: "review", due: 3 });
   await add(staffBoard, null, 2, { title: "Busy-hours heatmap", who: ali.id, priority: "LOW" });
   await finish(caf.first, caf.second);
   await addComment(nimra.id, chart.id, { body: "Bars by the hour, with lunch from 12 to 2 highlighted. Mock-up is in the Dashboard spec page." });
@@ -224,6 +225,15 @@ async function build() {
   await log(owner, chart, 2, 14, 17, "Orders per hour chart");
   await log(ali, stock, 2, 10, 13, "Stock levels from the orders API");
   await log(ali, table, 1, 15, 17, "Live table fixes");
+  // Earlier today too, so the Time page's current week is never empty, even when the demo runs on a Monday.
+  const today = (user: { id: string }, ticket: { id: string }, fromHoursAgo: number, toHoursAgo: number, note: string) =>
+    addTimeEntry(user.id, { ticketId: ticket.id, startedAt: new Date(now - fromHoursAgo * 3_600_000).toISOString(), endedAt: new Date(now - toHoursAgo * 3_600_000).toISOString(), note });
+  await today(owner, chart, 6, 4, "Chart axes and the lunch highlight");
+  await today(owner, ready, 3, 1.5, "Retest after Sara's notes");
+  await today(ali, stock, 5, 2, "Alert thresholds");
+  await today(nimra, layout, 4, 2, "Colour contrast on the counter tablet");
+  await today(asad, checkout, 5, 3, "Empty pickup slots fix");
+  await today(sara, plan, 3, 1, "Second test run");
 
   // Last, so nothing above sets it off: say "bug" in #support during the demo and a ticket appears on the board.
   await createRule(owner.id, workspace.id, { action: "CREATE_TICKET", name: "Support bug to ticket", channelId: support.id, keyword: "bug", boardId: board.id });
