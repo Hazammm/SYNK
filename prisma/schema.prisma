@@ -154,6 +154,7 @@ enum NotificationType {
   CHAT_REACTION
   CHAT_KEYWORD
   TICKET_DUE
+  TIMER_AWAY
 }
 
 enum InvitePolicy {
@@ -224,6 +225,14 @@ model PasswordResetToken {
   @@index([expiresAt])
 }
 
+// What happens when someone closes Synk and leaves a timer running: nothing, admins are told, or admins are told
+// and the timer stops at the moment they left.
+enum TimerAway {
+  OFF
+  ALERT
+  PAUSE
+}
+
 model Workspace {
   id                   String             @id @default(cuid())
   name                 String
@@ -236,6 +245,7 @@ model Workspace {
   messageRetentionDays Int?
   // While on, nothing is deleted by retention, so messages can be kept for an investigation.
   legalHold            Boolean            @default(false)
+  timerAway            TimerAway          @default(ALERT)
   // SCIM provisioning: the hash of the identity provider's bearer token, and the admin who made it.
   scimTokenHash        String?            @unique
   scimTokenById        String?
