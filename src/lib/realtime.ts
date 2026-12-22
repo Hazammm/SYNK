@@ -21,6 +21,9 @@ export type Realtime = {
   notifyUser?: (userId: string, announcement: { title: string; body: string; url: string } | null) => Promise<void>;
   // Who has Synk open right now.
   onlineUserIds?: () => Set<string>;
+  // When this person closed their last Synk tab, in milliseconds; null while one is open. Someone not seen since the
+  // server started counts as gone from that start, so a restart never makes anyone look gone for longer.
+  offlineSince?: (userId: string) => number | null;
   disconnectSession: (sessionId: string) => void;
   revokeUser: (userId: string) => void;
 };
