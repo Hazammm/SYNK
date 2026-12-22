@@ -79,7 +79,7 @@ test("issue tracking: project, ticket lifecycle, delete, sprint, report export a
   await page.getByRole("button", { name: "New ticket", exact: true }).click();
   const urgent = page.getByRole("dialog", { name: "New ticket" });
   await urgent.getByLabel("Title", { exact: true }).fill("Urgent one");
-  await urgent.getByLabel("Priority", { exact: true }).selectOption({ label: "High" });
+  await urgent.getByRole("combobox", { name: "Priority", exact: true }).selectOption({ label: "High" });
   await urgent.getByRole("button", { name: "Create ticket" }).click();
   const todo = page.getByRole("region", { name: "To Do, 2 tickets" });
   await expect(todo.getByRole("button", { name: /^(Plain|Urgent) one$/ }).first()).toHaveText("Plain one");
