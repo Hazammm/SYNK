@@ -19,16 +19,24 @@ export async function remindDueTickets(now = new Date()) {
       dueDate: { gte: new Date(today - 2 * DAY_MS), lte: new Date(today + 15 * DAY_MS) },
       column: { isDone: false }, assignee: { notifyDueDates: true },
     },
-    select: { id: true, dueDate: true, assignee: { select: { id: true, timezone: true } } },
+    select: {
+      id: true, dueDate: true, createdAt: true, projectId: true, project: { select: { workspaceId: true } },
+      assignee: { select: { id: true, timezone: true, projectAccess: { select: { projectId: true } }, memberships: { select: { workspaceId: true } } } },
+    },
     orderBy: { id: "asc" }, // always the same order, so two overlapping runs cannot deadlock
   });
-  const alerts = tickets.flatMap(({ id, dueDate, assignee }): AutomaticAlert[] => {
-    const { id: recipientId, timezone } = assignee!;
+  const alerts = tickets.flatMap(({ id, dueDate, createdAt, projectId, project, assignee }): AutomaticAlert[] => {
+    const { id: recipientId, timezone, projectAccess, memberships } = assignee!;
     const { day, minutes } = localClock(now, timezone);
     // Calendar days rather than instants: a due date is stored as midnight UTC for everyone.
     const daysLeft = (dueDate!.getTime() - Date.parse(day)) / DAY_MS;
     if (minutes < MORNING || !REMINDER_DAYS.includes(daysLeft)) return [];
+    if (localClock(createdAt, timezone).day === day) return []; // they were told about it when it was created
+    // An alert must not reveal a ticket to someone who can no longer open it.
+    if (!projectAccess.some(access => access.projectId === projectId) || !memberships.some(member => member.workspaceId === project.workspaceId)) return [];
     return [{ recipientId, ticketId: id, type: "TICKET_DUE", detail: words(daysLeft), onceKey: `due:${id}:${recipientId}:${day}` }];
   });
-  return { reminded: await createAutomaticAlerts(alerts) };
+  // The scheduler asks all day long; look up what has gone out rather than trying to store it again.
+  const sent = new Set((await db.notification.findMany({ where: { onceKey: { in: alerts.map(alert => alert.onceKey) } }, select: { onceKey: true } })).map(row => row.onceKey));
+  return { reminded: await createAutomaticAlerts(alerts.filter(alert => !sent.has(alert.onceKey))) };
 }
