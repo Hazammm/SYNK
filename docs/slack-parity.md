@@ -30,7 +30,8 @@ This work closes the gaps found in the Synk vs Slack comparison and the review n
 * Each kind of alert can be turned off, including thread replies and reactions.
 * **Keyword alerts** (Settings, Notifications): up to 10 words or phrases. A message containing one as a whole word, in a channel you are in, alerts you. Muted channels are skipped, and a message that already alerted you (a mention, `@channel`) does not alert twice. They follow the Mentions switch.
 * **Quiet hours**: a daily window in the time zone on your profile, which may cross midnight. Alerts are kept in your list but nothing pops up.
-* **Email me what I missed**: mentions and direct messages still unread 10 minutes later (`MISSED_EMAIL_MINUTES`) are emailed, several in one email, each only once. Nothing is sent while you are paused or in quiet hours, for channels you have left, or for alerts older than two days. On by default; it does nothing until email delivery is configured.
+* **Due date reminders** (Settings, Notifications): the assignee of an open ticket is reminded 14, 10 and 7 days before it is due, every day of the last week and once the day after, from 9:00 in their time zone. They follow quiet hours and pauses, and can be turned off.
+* **Email me what I missed**: mentions, direct messages and due date reminders still unread 10 minutes later (`MISSED_EMAIL_MINUTES`) are emailed, several in one email, each only once. Nothing is sent while you are paused or in quiet hours, for channels you have left, or for alerts older than two days. On by default; it does nothing until email delivery is configured.
 
 ## People and profiles
 
@@ -106,6 +107,7 @@ Each is hidden until its settings are present (see [setup](setup.md)); the **App
 * **SCIM**: in Workspace admin, **Turn on SCIM** makes a bearer token for the identity provider, which then adds, renames, deactivates and removes members at `/api/scim/v2/Users`. Changes are made, and audited, as the admin who made the token.
 * **Email into a channel**: in channel settings, **Get address** gives the channel an address. Emails sent to it are posted there (subject, sender and text), labelled "via Email". A retried delivery posts once.
 * **Dropbox and OneDrive**: **+** in a message, then **Share from Dropbox** or **Share from OneDrive**, puts links to the chosen files in the message.
+* **Google Calendar for due dates**: Settings, Notifications, **Due dates in Google Calendar** (also offered once in a popup) adds a "Synk due dates" calendar with an all-day event per open ticket that has a due date. Turning it off deletes that calendar.
 * **Google Calendar**: Settings, Status, **Connect Google Calendar**. While an event is on, the status reads "In a meeting" until it ends; a status you set yourself is never replaced.
 
 ## Languages and apps
