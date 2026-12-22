@@ -37,6 +37,8 @@ model User {
   notifyMentions           Boolean              @default(true)
   notifyReplies            Boolean              @default(true)
   notifyReactions          Boolean              @default(true)
+  // Reminders before the due date of the person's own tickets.
+  notifyDueDates           Boolean              @default(true)
   // Words that alert this person when someone posts them in a channel they are in.
   alertKeywords            String[]             @default([])
   // Email mentions and direct messages left unread for a while.
@@ -145,6 +147,7 @@ enum NotificationType {
   CHAT_REPLY
   CHAT_REACTION
   CHAT_KEYWORD
+  TICKET_DUE
 }
 
 enum InvitePolicy {
@@ -583,6 +586,7 @@ model Ticket {
   @@index([boardId, columnId, position])
   @@index([projectId, sprintId])
   @@index([assigneeId])
+  @@index([dueDate])
 }
 
 model Comment {
@@ -607,6 +611,10 @@ model Notification {
   ticketId    String?
   messageId   String?
   commentId   String?
+  // What an automatic alert says, such as "due in 5 days"; null when a person caused the alert.
+  detail      String?
+  // Names an automatic alert, so the scheduler can try it again without anyone getting it twice.
+  onceKey     String?          @unique
   readAt      DateTime?
   // Set when the alert was included in a "you missed" email, so it is only emailed once.
   emailedAt   DateTime?
