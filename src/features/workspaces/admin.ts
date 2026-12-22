@@ -13,12 +13,14 @@ export const workspaceSettingsSchema = z.object({
   // Days to keep messages (1 to 3650), or null to keep them forever.
   messageRetentionDays: z.number().int().min(1, "Keep messages for at least a day.").max(3650, "Retention can be up to 10 years.").nullable().optional(),
   legalHold: z.boolean().optional(),
+  // What happens when someone closes Synk for 10 minutes with a timer running.
+  timerAway: z.enum(["OFF", "ALERT", "PAUSE"]).optional(),
 }).strict().refine(update => Object.values(update).some(value => value !== undefined), "Nothing to update.");
 
-const settingsSelect = { id: true, name: true, invitePolicy: true, allowedEmailDomains: true, requireGoogleSignIn: true, messageRetentionDays: true, legalHold: true } as const;
+const settingsSelect = { id: true, name: true, invitePolicy: true, allowedEmailDomains: true, requireGoogleSignIn: true, messageRetentionDays: true, legalHold: true, timerAway: true } as const;
 
 // Every member can read the name and who may invite; only admins change them. Retention and legal hold are
-// shown to admins only, so a legal hold does not tip anyone off.
+// shown to admins only, so a legal hold does not tip anyone off. The timer rule is about every member, so all can read it.
 export async function getWorkspaceSettings(userId: string, workspaceId: string) {
   const member = await requireWorkspace(userId, workspaceId);
   const { messageRetentionDays, legalHold, ...settings } = await db.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: settingsSelect });
@@ -35,12 +37,14 @@ export async function updateWorkspaceSettings(userId: string, workspaceId: strin
     ...(update.requireGoogleSignIn !== undefined && { requireGoogleSignIn: update.requireGoogleSignIn }),
     ...(update.messageRetentionDays !== undefined && { messageRetentionDays: update.messageRetentionDays }),
     ...(update.legalHold !== undefined && { legalHold: update.legalHold }),
+    ...(update.timerAway !== undefined && { timerAway: update.timerAway }),
   };
   const updated = await db.workspace.update({ where: { id: workspaceId }, data, select: settingsSelect });
   const labels = {
     name: "name", invitePolicy: "who can invite", allowedEmailDomains: "allowed email domains", requireGoogleSignIn: "Google sign-in rule",
     messageRetentionDays: update.messageRetentionDays ? `message retention to ${update.messageRetentionDays} days` : "message retention to forever",
     legalHold: update.legalHold ? "legal hold on" : "legal hold off",
+    timerAway: `timers left running to ${{ OFF: "do nothing", ALERT: "alert admins", PAUSE: "alert admins and pause" }[update.timerAway ?? "OFF"]}`,
   };
   await audit({ workspaceId, actorId: userId, action: "workspace.settings", target: `Changed ${Object.keys(data).map(key => labels[key as keyof typeof labels]).join(", ")}` });
   return updated;
