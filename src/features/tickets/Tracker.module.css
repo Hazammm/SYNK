@@ -98,6 +98,7 @@
 .check { display: flex !important; align-items: center; gap: 6px; white-space: nowrap; }
 .columnsEditor { display: grid; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--r-lg); }
 .columnsEditor legend { padding: 0 6px; font-size: var(--t-base); font-weight: 600; }
+.columnsEditor > .check { white-space: normal; }
 .columnsEditor ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .columnsEditor li { display: flex; align-items: center; gap: 6px; }
 .columnsEditor > button { justify-self: start; }
