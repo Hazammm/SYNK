@@ -175,6 +175,7 @@ function Board({ project, board, userId, canWrite, initialTicket, toolbar }: { p
       {select("columnId", "Status", board.columns.map(column => ({ value: column.id, label: column.name })))}
       {select("sprintId", "Sprint", [{ value: "none", label: "No sprint (backlog)" }, ...project.sprints.map(sprint => ({ value: sprint.id, label: sprint.state === "COMPLETED" ? `${sprint.name} (completed)` : sprint.name }))])}
       {filtered && <Button variant="quiet" onClick={() => setFilters(NO_FILTERS)}><X size={14} /> Clear filters</Button>}
+      {byPriority && <span className={styles.sorted}>Sorted by priority</span>}
       <span className={styles.count} role="status">{tickets ? (filtered ? `${shown} of ${tickets.length} tickets` : `${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"}`) : "Loading tickets…"}</span>
     </div>
     {error && <p role="alert" className={styles.error}>{error} <button type="button" onClick={() => setRevision(value => value + 1)}>Reload board</button></p>}
