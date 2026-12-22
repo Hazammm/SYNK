@@ -44,6 +44,7 @@ import { github } from "../src/features/integrations/providers/github";
 import { bitbucket } from "../src/features/integrations/providers/bitbucket";
 import { base32Decode, base32Encode, hashRecoveryCode, openSecret, sealSecret, totpCode, verifyTotp } from "../src/lib/totp";
 import { parseSearchQuery } from "../src/features/search/service";
+import { compareTickets } from "../src/features/tickets/order";
 
 test("ticket keys are found in pull request titles and branch names", () => {
   assert.deepEqual(ticketKeysIn("SYN-12 fix login", "SYN"), ["SYN-12"]);
@@ -974,4 +975,16 @@ test("behind a platform proxy, the client address comes from its header, and any
   assert.equal(clientIpFromHeader("::ffff:198.51.100.4"), "198.51.100.4");
   assert.equal(clientIpFromHeader(["203.0.113.9", "6.6.6.6"]), "203.0.113.9");
   for (const bad of [undefined, "", "unknown", "1.2.3.4, 5.6.7.8", "<script>", "999.1.1.1"]) assert.equal(clientIpFromHeader(bad), null);
+});
+
+test("card order: manual keeps positions, priority sorts High to Low then by due date", () => {
+  const card = (key: string, priority: "LOW" | "MEDIUM" | "HIGH", position: number, dueDate: string | null = null) => ({ key, priority, position, dueDate });
+  const sorted = (order: "MANUAL" | "PRIORITY", cards: ReturnType<typeof card>[]) => [...cards].sort(compareTickets(order)).map(item => item.key);
+  const cards = [card("A-1", "LOW", 0), card("A-2", "HIGH", 3), card("A-3", "MEDIUM", 1, "2026-05-01"), card("A-4", "HIGH", 2, "2026-06-01"), card("A-5", "HIGH", 1, "2026-05-02"), card("A-6", "MEDIUM", 4)];
+  assert.deepEqual(sorted("MANUAL", cards), ["A-1", "A-3", "A-5", "A-4", "A-2", "A-6"]);
+  // High first; dated before undated, nearest first; Medium and Low follow.
+  assert.deepEqual(sorted("PRIORITY", cards), ["A-5", "A-4", "A-2", "A-3", "A-6", "A-1"]);
+  // Equal priority and equal (or no) due date fall back to position, then key.
+  assert.deepEqual(sorted("PRIORITY", [card("B-2", "LOW", 1), card("B-1", "LOW", 1), card("B-0", "LOW", 0)]), ["B-0", "B-1", "B-2"]);
+  assert.deepEqual(sorted("PRIORITY", [card("C-2", "HIGH", 0, "2026-05-01"), card("C-1", "HIGH", 1, "2026-05-01")]), ["C-2", "C-1"]);
 });

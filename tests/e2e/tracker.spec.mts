@@ -74,6 +74,23 @@ test("issue tracking: project, ticket lifecycle, delete, sprint, report export a
   await expect(page.getByRole("button", { name: "Delete me", exact: true })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "To Do, 0 tickets" })).toBeVisible();
 
+  // Priority order puts a High ticket above an older Medium one in the same column.
+  await createTicket("Plain one");
+  await page.getByRole("button", { name: "New ticket", exact: true }).click();
+  const urgent = page.getByRole("dialog", { name: "New ticket" });
+  await urgent.getByLabel("Title", { exact: true }).fill("Urgent one");
+  await urgent.getByLabel("Priority", { exact: true }).selectOption({ label: "High" });
+  await urgent.getByRole("button", { name: "Create ticket" }).click();
+  const todo = page.getByRole("region", { name: "To Do, 2 tickets" });
+  await expect(todo.getByRole("button", { name: /^(Plain|Urgent) one$/ }).first()).toHaveText("Plain one");
+  await page.getByRole("button", { name: "Board settings" }).click();
+  const settings = page.getByRole("dialog", { name: /^Settings for / });
+  await settings.getByRole("radio", { name: /^Priority:/ }).check();
+  await settings.getByRole("button", { name: "Save board" }).click();
+  await expect(settings).toHaveCount(0);
+  await expect(page.getByText("Sorted by priority")).toBeVisible();
+  await expect(todo.getByRole("button", { name: /^(Plain|Urgent) one$/ }).first()).toHaveText("Urgent one");
+
   // Plan a sprint, move the finished ticket into it and start it.
   await page.getByRole("navigation", { name: "Issue tracking views" }).getByRole("link", { name: "Sprints" }).click();
   await page.getByRole("button", { name: "New sprint" }).click();

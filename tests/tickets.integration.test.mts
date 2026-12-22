@@ -336,3 +336,16 @@ test("isolation: the same project key and ticket key in another workspace stay s
   await rejects(getTicket(admin, theirs.id), 404);
   assert.deepEqual(await titlesIn(columns[3].id), []);
 });
+
+test("boards: card order defaults to manual, saves and returns priority, and is refused for bad values or view-only access", async () => {
+  const board = await createBoard(writer, projectId, { name: "Sorted" });
+  assert.equal(board.cardOrder, "MANUAL");
+  assert.equal((await createBoard(writer, projectId, { name: "Sorted at birth", cardOrder: "PRIORITY" })).cardOrder, "PRIORITY");
+  assert.equal((await updateBoard(writer, board.id, { cardOrder: "PRIORITY" })).cardOrder, "PRIORITY");
+  assert.equal((await getProject(writer, projectId)).boards.find(item => item.id === board.id)?.cardOrder, "PRIORITY");
+  assert.equal((await updateBoard(writer, board.id, { name: "Sorted again" })).cardOrder, "PRIORITY"); // untouched when omitted
+  await assert.rejects(updateBoard(writer, board.id, { cardOrder: "RANDOM" })); // validation error
+  await assert.rejects(createBoard(writer, projectId, { name: "Bad", cardOrder: "random" }));
+  await rejects(updateBoard(reader, board.id, { cardOrder: "MANUAL" }), 403);
+  assert.equal((await getProject(writer, projectId)).boards.find(item => item.id === board.id)?.cardOrder, "PRIORITY");
+});
