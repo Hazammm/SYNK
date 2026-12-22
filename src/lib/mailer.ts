@@ -230,16 +230,17 @@ export async function sendWelcomeEmail({ email, name, workspaceId, workspaceName
   });
 }
 
-// One email listing mentions and direct messages that stayed unread. Plain layout; every value is escaped.
+// One email listing alerts that stayed unread: mentions, direct messages and due date reminders. Plain layout;
+// every value is escaped.
 export async function sendMissedAlertsEmail({ email, name, alerts }: { email: string; name: string; alerts: MissedAlert[] }) {
   const appUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
   const items = alerts.map(alert => ({ ...alert, url: new URL(alert.url, appUrl).toString() }));
-  const subject = items.length === 1 ? `You missed: ${items[0].title}` : `You have ${items.length} unread mentions in Synk`;
+  const subject = items.length === 1 ? items[0].title : `You have ${items.length} unread alerts in Synk`;
   const list = items.map(item => `- ${item.title}${item.excerpt ? `: "${item.excerpt}"` : ""}\n  ${item.url}`).join("\n");
-  const text = `Hi ${name},\n\nThese came in while you were away:\n\n${list}\n\nTurn these emails off in Settings > Notifications.\n\nThe Synk team`;
+  const text = `Hi ${name},\n\nStill unread in Synk:\n\n${list}\n\nTurn these emails off in Settings > Notifications.\n\nThe Synk team`;
   const html = `<!doctype html><html lang="en"><body style="margin:0;padding:24px;background:#f3f5f9;font-family:Arial,Helvetica,sans-serif;color:#172033;">
 <table role="presentation" width="100%" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px;">
-<tr><td><p style="margin:0 0 12px;">Hi ${escapeHtml(name)},</p><p style="margin:0 0 16px;">These came in while you were away:</p>
+<tr><td><p style="margin:0 0 12px;">Hi ${escapeHtml(name)},</p><p style="margin:0 0 16px;">Still unread in Synk:</p>
 ${items.map(item => `<p style="margin:0 0 12px;"><a href="${escapeHtml(item.url)}" style="color:#17785f;font-weight:bold;">${escapeHtml(item.title)}</a>${item.excerpt ? `<br><span style="color:#5d6662;">${escapeHtml(item.excerpt)}</span>` : ""}</p>`).join("")}
 <p style="margin:16px 0 0;font-size:12px;color:#5d6662;">Turn these emails off in Settings &gt; Notifications.</p></td></tr></table></body></html>`;
   await sendMail({ to: email, subject: subject.replace(/[\r\n]+/g, " ").slice(0, 200), text, html });

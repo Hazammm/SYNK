@@ -1,18 +1,25 @@
-import test, { after, before, beforeEach } from "node:test";
+import test, { after, before, beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import nextEnv from "@next/env";
+import nodemailer from "nodemailer";
 
 nextEnv.loadEnvConfig(process.cwd(), true);
 if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL to a migrated, disposable PostgreSQL database.");
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 for (const name of ["MAILTRAP_HOST", "MAILTRAP_PORT", "MAILTRAP_USER", "MAILTRAP_PASS", "MAILTRAP_API_TOKEN", "MAIL_FROM", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"]) process.env[name] = "";
+// Email is configured, but nothing leaves this process: the transport only keeps what it was given.
+Object.assign(process.env, { MAILTRAP_API_TOKEN: "test-token", MAIL_FROM: "noreply@example.test" });
+const mails: { to: string; subject: string; text: string; html: string }[] = [];
+mock.method(nodemailer, "createTransport", () => ({ sendMail: async (mail: typeof mails[number]) => { mails.push(mail); }, close: () => {} }) as never);
 const { db } = await import("../src/lib/db");
 const { createWorkspace } = await import("../src/features/workspaces/service");
+const { joinChannel, listChannels, sendMessage } = await import("../src/features/chat/service");
 const { createProject, getProject, setProjectAccess } = await import("../src/features/projects/service");
 const { createTicket, updateTicket } = await import("../src/features/tickets/service");
 const { remindDueTickets } = await import("../src/features/tickets/due-reminders");
 const { processDueJobs } = await import("../src/features/schedule/tick");
+const { emailMissedAlerts } = await import("../src/features/notifications/service");
 const { setRealtime } = await import("../src/lib/realtime");
 
 // Every clock here is in 2021: the test files share one database, and nothing another file stores is due then.
@@ -36,7 +43,10 @@ before(async () => {
   boardId = board.id; doneColumn = board.columns.find(column => column.isDone)!.id;
 });
 
-beforeEach(() => db.ticket.deleteMany({ where: { projectId } })); // its alerts go with it
+beforeEach(async () => {
+  mails.length = 0;
+  await db.ticket.deleteMany({ where: { projectId } }); // its alerts go with it
+});
 
 after(async () => {
   await db.workspace.deleteMany({ where: { id: workspaceId } });
@@ -175,4 +185,83 @@ test("overlapping scheduler runs announce each reminder once", async () => {
 test("the scheduler runs the reminders", async () => {
   await ticketDue("2021-03-11");
   assert.equal((await processDueJobs(at("2021-03-10T05:00:00Z"))).dueReminders, 1);
+});
+
+// Reminds people at `now` and dates their alerts then, as the database would if the clock really said so.
+async function remindAt(now: Date) {
+  await remindDueTickets(now);
+  await db.notification.updateMany({ where: { recipientId: { in: users }, createdAt: { gt: at("2022-01-01T00:00:00Z") } }, data: { createdAt: now } });
+}
+const morning = at("2021-03-10T05:00:00Z"), later = at("2021-03-10T05:11:00Z"); // 10:00 and 10:11 in Karachi
+
+test("a reminder left unread is emailed once, after the usual delay, in its own words", async () => {
+  const id = await ticketDue("2021-03-11");
+  const { key } = await db.ticket.findUniqueOrThrow({ where: { id } });
+  await remindAt(morning);
+  assert.equal((await emailMissedAlerts(at("2021-03-10T05:09:00Z"))).emailed, 0); // too new
+  const runs = await Promise.all([emailMissedAlerts(later), emailMissedAlerts(later)]);
+  assert.equal(runs[0].emailed + runs[1].emailed, 1);
+  assert.equal((await emailMissedAlerts(at("2021-03-10T06:00:00Z"))).emailed, 0);
+  assert.equal(mails.length, 1);
+  const [mail] = mails, { email } = await db.user.findUniqueOrThrow({ where: { id: asra } });
+  assert.deepEqual([mail.to, mail.subject], [email, `${key} · Print the menu is due tomorrow`]);
+  for (const body of [mail.text, mail.html]) {
+    assert.match(body, /Hi Asra Khan,[^]*Still unread in Synk:[^]*Print the menu is due tomorrow/);
+    assert.ok(body.includes(`ticket=${id}`));
+    assert.doesNotMatch(body, /undefined|null|mention|while you were away/);
+  }
+});
+
+test("reminders and mentions share one email, and it lists every one of them", async () => {
+  const { id: channelId } = (await listChannels(admin, workspaceId)).find(channel => channel.isDefault)!;
+  await joinChannel(asra, channelId);
+  await sendMessage(admin, channelId, { body: "@Asra Khan can you look at these?", clientMessageId: randomUUID() });
+  for (let count = 0; count < 11; count++) await ticketDue("2021-03-11");
+  await remindAt(morning);
+  assert.equal((await emailMissedAlerts(later)).emailed, 1);
+  assert.equal(mails[0].subject, "You have 12 unread alerts in Synk");
+  assert.match(mails[0].text, /- Admin mentioned you in #general: "@Asra Khan can you look at these\?"/);
+  const tickets = await db.ticket.findMany({ where: { projectId } });
+  for (const { key } of tickets) assert.ok(mails[0].text.includes(`- ${key} · Print the menu is due tomorrow\n`), key);
+});
+
+test("no email once the reminder is read, or the ticket is done or no longer theirs", async () => {
+  const project = { projectId_userId: { projectId, userId: asra } };
+  const changes: Record<string, (ticketId: string) => Promise<unknown>> = {
+    read: () => db.notification.updateMany({ where: { recipientId: asra }, data: { readAt: later } }),
+    done: id => updateTicket(admin, id, { columnId: doneColumn }),
+    reassigned: id => updateTicket(admin, id, { assigneeId: bilal }),
+    "lost the project": () => db.projectAccess.delete({ where: project }),
+    "email turned off": () => db.user.update({ where: { id: asra }, data: { emailMissed: false } }),
+  };
+  for (const [name, change] of Object.entries(changes)) {
+    const id = await ticketDue("2021-03-11");
+    await remindAt(morning);
+    await change(id);
+    assert.equal((await emailMissedAlerts(later)).emailed, 0, name);
+    await db.projectAccess.upsert({ where: project, create: { projectId, userId: asra, level: "WRITE" }, update: {} });
+    await db.user.update({ where: { id: asra }, data: { emailMissed: true } });
+    await db.ticket.deleteMany({ where: { projectId } });
+  }
+  assert.equal(mails.length, 0);
+});
+
+test("while paused or in quiet hours the email waits, but never says yesterday's words", async () => {
+  await ticketDue("2021-03-11");
+  await remindAt(morning);
+  await db.user.update({ where: { id: asra }, data: { quietFrom: 9 * 60, quietTo: 12 * 60 } });
+  assert.equal((await emailMissedAlerts(later)).emailed, 0);
+  await db.user.update({ where: { id: asra }, data: { quietFrom: null, quietTo: null, notificationsPausedUntil: at("2021-03-10T09:00:00Z") } });
+  assert.equal((await emailMissedAlerts(at("2021-03-10T07:00:00Z"))).emailed, 0);
+  assert.equal((await emailMissedAlerts(at("2021-03-10T09:00:00Z"))).emailed, 1);
+
+  // Paused overnight: by the next morning "due tomorrow" is wrong, and "due today" is on its way.
+  await db.ticket.deleteMany({ where: { projectId } });
+  mails.length = 0;
+  await ticketDue("2021-03-11");
+  await remindAt(morning);
+  assert.equal((await emailMissedAlerts(at("2021-03-11T03:30:00Z"))).emailed, 0); // 8:30 the next day
+  await remindAt(at("2021-03-11T04:00:00Z"));
+  assert.equal((await emailMissedAlerts(at("2021-03-11T04:11:00Z"))).emailed, 1);
+  assert.match(mails[0].subject, /is due today$/);
 });
