@@ -42,9 +42,9 @@ async function stopRunning(database: Database, userId: string, now: Date) {
 
 export async function getActiveTimer(userId: string): Promise<TimeEntry | null> {
   const running = await db.timeEntry.findFirst({
-    where: { userId, endedAt: null, project: { access: { some: { userId } } } }, include,
+    where: { userId, endedAt: null, project: { access: { some: { userId } } } }, include: { ...include, project: { select: { workspace: { select: { timerAway: true } } } } },
   });
-  return running && serialize(running, userId);
+  return running && { ...serialize(running, userId), timerAway: running.project.workspace.timerAway };
 }
 
 // Starting a timer stops the one already running, so each person has at most one.
