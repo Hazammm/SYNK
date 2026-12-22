@@ -103,6 +103,21 @@ test("retention deletes old messages, unless the workspace is on legal hold", as
   await updateWorkspaceSettings(admin, workspaceId, { messageRetentionDays: null });
 });
 
+test("timers left running: alert by default, admins change it, members can read it, and it is audited", async () => {
+  const rule = async (user: string) => (await getWorkspaceSettings(user, workspaceId) as { timerAway: string }).timerAway;
+  assert.equal(await rule(asra), "ALERT");
+  await updateWorkspaceSettings(admin, workspaceId, { timerAway: "PAUSE" });
+  assert.deepEqual([await rule(admin), await rule(asra)], ["PAUSE", "PAUSE"]);
+  assert.equal((await latest()).target, "Changed timers left running to alert admins and pause");
+  await updateWorkspaceSettings(admin, workspaceId, { timerAway: "OFF" });
+  assert.equal(await rule(asra), "OFF");
+  assert.equal((await latest()).target, "Changed timers left running to do nothing");
+  await assert.rejects(updateWorkspaceSettings(asra, workspaceId, { timerAway: "ALERT" }), status(403));
+  await assert.rejects(updateWorkspaceSettings(admin, workspaceId, { timerAway: "SLEEP" }), (error: unknown) => (error as Error).name === "ZodError");
+  assert.equal(await rule(admin), "OFF");
+  await updateWorkspaceSettings(admin, workspaceId, { timerAway: "ALERT" });
+});
+
 test("admins can search every message, and each search is audited", async () => {
   const dm = await createDirectMessage(admin, workspaceId, { userIds: [asra] });
   await sendMessage(asra, dm.id, { body: "the vendor contract is attached", clientMessageId: randomUUID() });

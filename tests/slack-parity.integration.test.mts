@@ -272,7 +272,7 @@ test("workspace admin: rename, invite policy, usage and export", async () => {
   // Members cannot invite until an admin allows it; then the request reaches the mailer.
   await assert.rejects(createInvites(asra, workspaceId, { emails: ["friend@example.test"] }), status(403));
   await assert.rejects(updateWorkspaceSettings(asra, workspaceId, { invitePolicy: "EVERYONE" }), status(403));
-  assert.deepEqual(await updateWorkspaceSettings(admin, workspaceId, { name: "Parity HQ", invitePolicy: "EVERYONE" }), { id: workspaceId, name: "Parity HQ", invitePolicy: "EVERYONE", allowedEmailDomains: [], requireGoogleSignIn: false, messageRetentionDays: null, legalHold: false });
+  assert.deepEqual(await updateWorkspaceSettings(admin, workspaceId, { name: "Parity HQ", invitePolicy: "EVERYONE" }), { id: workspaceId, name: "Parity HQ", invitePolicy: "EVERYONE", allowedEmailDomains: [], requireGoogleSignIn: false, messageRetentionDays: null, legalHold: false, timerAway: "ALERT" });
   assert.equal((await getWorkspaceSettings(asra, workspaceId)).invitePolicy, "EVERYONE");
   assert.equal("legalHold" in (await getWorkspaceSettings(asra, workspaceId)), false); // members are not told about a legal hold
   await assert.rejects(createInvites(asra, workspaceId, { emails: ["friend@example.test"] }), (error: unknown) => (error as { status?: number }).status !== 403);
