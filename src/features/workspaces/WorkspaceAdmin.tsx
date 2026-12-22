@@ -7,14 +7,21 @@ import { Button, Input, SkeletonList } from "@/components/Primitives";
 import { messageOf, request } from "@/lib/client-http";
 import { Section, useSaving } from "@/features/account/PersonalSettings";
 import BillingSettings from "@/features/billing/BillingSettings";
+import type { TimerAway } from "@/lib/time-types";
 import styles from "@/features/account/Settings.module.css";
 
-type Settings = { id: string; name: string; invitePolicy: "ADMINS" | "EVERYONE"; allowedEmailDomains: string[]; requireGoogleSignIn: boolean; messageRetentionDays: number | null; legalHold: boolean };
+type Settings = { id: string; name: string; invitePolicy: "ADMINS" | "EVERYONE"; allowedEmailDomains: string[]; requireGoogleSignIn: boolean; messageRetentionDays: number | null; legalHold: boolean; timerAway: TimerAway };
 type Analytics = {
   members: number; newMembers: number; channels: number;
   messages: { week: number; month: number }; activeMembers: { week: number; month: number };
   tickets: { created: number; completed: number }; daily: { date: string; messages: number }[];
 };
+
+const TIMER_AWAY: [TimerAway, string, string, string][] = [
+  ["ALERT", "Alert workspace admins", "The timer keeps running. The person is told too.", "Admins will be alerted when a timer is left running."],
+  ["PAUSE", "Alert workspace admins and pause the timer", "The timer stops at the moment they left, so the time away is not counted.", "Admins will be alerted and the timer will pause."],
+  ["OFF", "Do nothing", "", "Timers left running will be ignored."],
+];
 
 // Workspace admin: rename, who can invite, usage and a data export.
 export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string }) {
@@ -24,7 +31,7 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
   const [domains, setDomains] = useState("");
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
   const [error, setError] = useState("");
-  const rename = useSaving(), policy = useSaving(), join = useSaving(), retention = useSaving();
+  const rename = useSaving(), policy = useSaving(), join = useSaving(), retention = useSaving(), away = useSaving();
 
   useEffect(() => {
     request<{ workspace: Settings }>(`/api/workspaces/${workspaceId}`).then(result => {
@@ -75,6 +82,16 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
           onChange={event => save({ requireGoogleSignIn: event.target.checked }, event.target.checked ? "Google sign-in is required for new members." : "Password sign-in is allowed again.", join)} />
       </label>
       {join.feedback}
+    </Section>
+    <Section title="Timers left running" description="When someone closes Synk for 10 minutes and their timer is still running.">
+      <fieldset className={styles.choices} disabled={away.busy}>
+        <legend className="sr-only">Timers left running</legend>
+        {TIMER_AWAY.map(([value, label, hint, done]) => <label key={value}>
+          <input type="radio" name="timerAway" value={value} checked={settings.timerAway === value} onChange={() => save({ timerAway: value }, done, away)} />
+          <span><strong>{label}</strong>{hint && <small>{hint}</small>}</span>
+        </label>)}
+      </fieldset>
+      {away.feedback}
     </Section>
     <BillingSettings workspaceId={workspaceId} />
     <EmojiAdmin workspaceId={workspaceId} />
