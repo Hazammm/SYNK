@@ -7,6 +7,7 @@
 .timer[data-running="true"] .timerIcon { background: var(--accent); color: var(--on-accent); animation: pulse 2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .timer[data-running="true"] .timerIcon { animation: none; } }
+.awayHint { flex-basis: 100%; margin: 0; color: var(--muted); font-size: var(--t-xs); }
 .timerText { display: grid; flex: 1; min-width: 200px; gap: 2px; }
 .timerText strong { font-size: var(--t-md); font-weight: 600; overflow-wrap: anywhere; }
 .timerText small, .muted { color: var(--muted); font-size: var(--t-base); }
