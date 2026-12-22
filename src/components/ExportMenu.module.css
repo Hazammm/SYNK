@@ -1,0 +1,6 @@
+/* The Export menu looks like the menus of the app frame, whose rules are in Synk.module.css. Here it opens below its button
+   and lines up with the button's far edge, so it stays on a phone's screen in both reading directions. */
+.root { position: relative; margin-inline-start: auto; }
+.root .menu { inset-block: calc(100% + 6px) auto; inset-inline: auto 0; }
+.item { width: 100%; border: 0; background: transparent; text-align: start; cursor: pointer; }
+@media (max-width: 760px), (pointer: coarse) { .root > button, .root .item { min-height: 44px; } }
