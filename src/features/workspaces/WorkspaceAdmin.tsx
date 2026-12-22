@@ -43,8 +43,11 @@ export default function WorkspaceAdmin({ workspaceId }: { workspaceId: string })
   }, [workspaceId]);
 
   const save = (body: Partial<Settings>, done: string, saving: typeof rename) => void saving.run(async () => {
-    const result = await request<{ workspace: Settings }>(`/api/workspaces/${workspaceId}`, { method: "PATCH", body: JSON.stringify(body) });
-    setSettings(result.workspace); router.refresh();
+    setSettings(current => current && { ...current, ...body }); // shown straight away, put back if saving fails
+    try {
+      setSettings((await request<{ workspace: Settings }>(`/api/workspaces/${workspaceId}`, { method: "PATCH", body: JSON.stringify(body) })).workspace);
+    } catch (cause) { setSettings(settings); throw cause; }
+    router.refresh();
     return done;
   });
 
