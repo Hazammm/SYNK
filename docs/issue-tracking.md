@@ -9,11 +9,13 @@ This covers PRD section 6.4 (issue tracking), the notification records of 6.9 th
 | FR-T1 | Each project gets a board with To Do, In Progress, Review and Done. Columns can be renamed, reordered, added and removed; a column that still holds tickets cannot be removed. Any column can be marked as a "done" column. |
 | FR-T2 | Tickets have a title, description, status column, priority, assignee, reporter, due date and comments. Keys such as `SYN-12` are numbered per project and never reused. |
 | FR-T3 | Drag and drop with `@dnd-kit/core` (mouse, long-press and keyboard), or the status field in the ticket form. Both use `PATCH /api/tickets/:id`. |
+| Card order (beyond the PRD) | **Board settings, Card order** is per board and the same for everyone. **Manual** (default) keeps the order people drag cards into. **Priority** sorts High, Medium, then Low, then the nearest due date (undated last), then the manual order. With Priority on, a card can be dragged to another column but not reordered inside its own. |
 | FR-T4 | Sprints have a name, goal and dates. One sprint per project can be active. Completing a sprint returns unfinished tickets to the backlog. Progress is done tickets over total. |
 | FR-T5 | `GET /api/tickets` filters by assignee, priority, status column and sprint; the board applies the same filters. |
 | FR-T6 | Comments notify the assignee and anyone @mentioned who can open the ticket. |
 | FR-N1 / FR-N2 | Assignment, comment and mention notifications, an unread badge, and mark-as-read for one or all. PR notifications wait for the Bitbucket integration. |
-| Journey 8 | The Reports view shows a burndown, velocity, status and assignee breakdowns, and exports the sprint's tickets as CSV. |
+| Due date reminders (beyond the PRD) | The assignee of an open ticket with a due date gets a reminder 14, 10 and 7 days before, then every day of the last week including the due date, and once the day after if it is still open (at most 11 per ticket). Reminders go out from 9:00 in the person's profile time zone, and a ticket created today waits until the next day. They arrive in Activity, as a pop-up or web push if those are on, and by email if still unread after `MISSED_EMAIL_MINUTES` (same day only). Quiet hours and pauses are respected. Switch: Settings, Notifications, **Due date reminders**. Each reminder is sent once, also after a restart. |
+| Journey 8 | The Reports view shows a burndown, velocity, status and assignee breakdowns, and exports the sprint's tickets through an **Export** menu: **Excel report** (the page's stats, native Excel charts and every row) or **CSV** (rows only). |
 
 Tickets can also be deleted by anyone with edit access to the project. Deleting removes the ticket's comments and notifications.
 
@@ -76,7 +78,7 @@ Writes require a signed-in session, a same-origin request and a JSON body within
 - `tests/unit.test.ts`: permissions, validation, burndown maths and CSV escaping.
 - `tests/tickets.integration.test.mts`: projects, tickets, moves, filters, comments, deletion, completion times, boards and sprints.
 - `tests/reports.integration.test.mts`: sprint reports, velocity and the overview.
-- `tests/e2e/tracker.spec.ts`: a browser run through project creation, a ticket's lifecycle, deletion, a sprint, the report, CSV export and the overview.
+- `tests/e2e/tracker.spec.ts`: a browser run through project creation, a ticket's lifecycle, deletion, a sprint, the report, Excel and CSV export and the overview.
 
 ## Not done yet
 
