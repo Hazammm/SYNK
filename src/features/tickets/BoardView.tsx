@@ -11,6 +11,7 @@ import { Avatar, Badge, Button } from "@/components/Primitives";
 import type { BoardSummary, ColumnSummary, ProjectDetail, TicketSummary } from "@/lib/ticket-types";
 import { TICKETS_CHANGED } from "@/lib/agent-types";
 import { messageOf, request } from "@/lib/client-http";
+import { compareTickets } from "./order";
 import BoardSettings from "./BoardSettings";
 import TicketDrawer, { type DrawerTarget } from "./TicketDrawer";
 import { formatDate, initials, localToday, PRIORITIES, priorityOf, syncUrl, type Selection } from "./ui";
@@ -19,7 +20,7 @@ import styles from "./Tracker.module.css";
 type Props = { project: ProjectDetail; userId: string; initial: Selection; onProjectChange: () => void };
 type Filters = { assigneeId: string; priority: string; columnId: string; sprintId: string };
 const NO_FILTERS: Filters = { assigneeId: "", priority: "", columnId: "", sprintId: "" };
-const byPosition = (a: TicketSummary, b: TicketSummary) => a.position - b.position || (a.key < b.key ? -1 : 1);
+const byPosition = compareTickets("MANUAL"); // the stored order, which drops are computed against
 const COLUMN_STEP = 292; // column width + gap in Tracker.module.css; one arrow key press moves one column
 
 export default function BoardView({ project, userId, initial, onProjectChange }: Props) {
@@ -101,6 +102,8 @@ function Board({ project, board, userId, canWrite, initialTicket, toolbar }: { p
   const columns = board.columns.filter(column => !filters.columnId || column.id === filters.columnId);
   const filtered = Object.values(filters).some(Boolean);
   const shown = visible.filter(ticket => columns.some(column => column.id === ticket.columnId)).length;
+  const byPriority = board.cardOrder === "PRIORITY";
+  const compare = compareTickets(board.cardOrder);
   const dragging = tickets?.find(ticket => ticket.id === draggingId);
   const describe = (id: unknown) => {
     const [kind, value] = String(id).split(":");
@@ -170,7 +173,7 @@ function Board({ project, board, userId, canWrite, initialTicket, toolbar }: { p
       onDragStart={event => setDraggingId(String(event.active.id))} onDragCancel={() => setDraggingId(null)} onDragEnd={event => void dragEnd(event)}>
       <div className={styles.board}>
         {columns.map(column => <Column key={column.id} column={column} canWrite={canWrite} loading={!tickets}
-          tickets={visible.filter(ticket => ticket.columnId === column.id).sort(byPosition)} hidden={filtered ? (tickets ?? []).filter(ticket => ticket.columnId === column.id).length : 0}
+          tickets={visible.filter(ticket => ticket.columnId === column.id).sort(compare)} hidden={filtered ? (tickets ?? []).filter(ticket => ticket.columnId === column.id).length : 0}
           today={today} onOpen={ticketId => openTicket({ ticketId })} onAdd={() => openTicket({ columnId: column.id })} />)}
       </div>
       <DragOverlay>{dragging && <TicketCard ticket={dragging} overdue={false} overlay />}</DragOverlay>
