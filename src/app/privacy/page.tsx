@@ -5,19 +5,19 @@ export const metadata: Metadata = { title: "Privacy policy · Synk", description
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="5 December 2026">
+    <LegalPage title="Privacy policy" updated="22 December 2026">
       <p>Synk is a team workspace for chat, issue tracking, docs and time tracking. This page explains what Synk stores about you, why, and what you can do about it.</p>
 
       <h2>What we collect</h2>
       <ul>
         <li><strong>Your account:</strong> your name, email address, and your password stored only as a secure hash. If you sign in with Google, GitHub, Bitbucket or your company&apos;s single sign-on, we receive your name, email address and profile picture from that service.</li>
         <li><strong>What you add to a workspace:</strong> messages, files, tickets, pages, time entries, reactions and profile details such as your title, status and time zone.</li>
-        <li><strong>Connected services:</strong> if you connect GitHub, Bitbucket, Google Drive or Google Calendar, we store the access token that service gives us, used only for the feature you turned on: linking repositories, attaching Drive files, or showing &ldquo;In a meeting&rdquo; while an event is on your calendar.</li>
+        <li><strong>Connected services:</strong> if you connect GitHub, Bitbucket, Google Drive or Google Calendar, we store the access token that service gives us, used only for the feature you turned on: linking repositories, attaching Drive files, showing &ldquo;In a meeting&rdquo; while an event is on your calendar, or putting your due dates in a calendar that Synk makes in your Google account. Turning due dates off deletes that calendar.</li>
         <li><strong>Security records:</strong> your sign-in sessions and an audit log of admin actions in each workspace.</li>
       </ul>
 
       <h2>How we use it</h2>
-      <p>Only to run Synk for you and your team: showing your workspace, delivering messages and notifications, sending emails you asked for (invitations, password resets, mentions you missed), and keeping accounts secure. We do not sell your data, show ads, or use it to track you across other sites.</p>
+      <p>Only to run Synk for you and your team: showing your workspace, delivering messages and notifications, sending emails you asked for (invitations, password resets, mentions and due date reminders you missed), and keeping accounts secure. We do not sell your data, show ads, or use it to track you across other sites.</p>
 
       <h2>Synk AI</h2>
       <p>When you ask Synk AI something, your message and the workspace details it needs to answer (such as matching tickets or channel messages you can already see) are sent to Google&apos;s Gemini model to produce the reply. Synk AI can only read and change what you are allowed to. On Google&apos;s free tier, Google may use this content to improve its services, so avoid sending anything confidential to Synk AI.</p>
@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <li><strong>Railway</strong> hosts the app, database and files, in the United States.</li>
         <li><strong>Mailtrap</strong> sends Synk&apos;s emails.</li>
         <li><strong>Google</strong> runs Synk AI, and Google, GitHub and Bitbucket handle sign-in when you choose them.</li>
-        <li><strong>Your workspace admins</strong> can manage members, export the workspace, set how long messages are kept, and search messages for investigations. Each search is recorded in the audit log.</li>
+        <li><strong>Your workspace admins</strong> can manage members, export the workspace, set how long messages are kept, and search messages for investigations. Each search is recorded in the audit log. They are also told when you leave Synk with a timer running, unless they turn this off.</li>
       </ul>
 
       <h2>Cookies and storage</h2>
