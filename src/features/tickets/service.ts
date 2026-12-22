@@ -81,7 +81,7 @@ export async function createBoard(userId: string, projectId: string, input: unkn
   assertDistinctColumns(data.columns ?? []);
   return db.$transaction(async tx => {
     await requireProject(userId, projectId, "board:manage", tx);
-    return serializeBoard(await createBoardRecord(tx, projectId, data.name, data.columns));
+    return serializeBoard(await createBoardRecord(tx, projectId, data.name, data.columns, data.cardOrder));
   });
 }
 
@@ -103,7 +103,7 @@ export async function updateBoard(userId: string, boardId: string, input: unknow
     // Read the columns only after taking the lock, so two edits cannot work from the same stale list.
     await lockBoard(tx, boardId);
     const board = await tx.board.findUniqueOrThrow({ where: { id: boardId }, include: boardInclude });
-    if (data.name) await tx.board.update({ where: { id: boardId }, data: { name: data.name } });
+    if (data.name || data.cardOrder) await tx.board.update({ where: { id: boardId }, data: { ...(data.name && { name: data.name }), ...(data.cardOrder && { cardOrder: data.cardOrder }) } });
     if (data.columns) {
       const kept = new Set(data.columns.flatMap(column => column.id ?? []));
       for (const id of kept) if (!board.columns.some(column => column.id === id)) throw new AppError(400, "A column in this request does not belong to the board.");

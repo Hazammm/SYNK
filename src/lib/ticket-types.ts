@@ -7,7 +7,8 @@ export type Person = { id: string; name: string | null };
 // `level` is null only for workspace admins looking at a project they have not joined.
 export type ProjectSummary = { id: string; workspaceId: string; name: string; key: string; level: ProjectLevel | null };
 export type ColumnSummary = { id: string; name: string; position: number; isDone: boolean };
-export type BoardSummary = { id: string; name: string; columns: ColumnSummary[] };
+export type CardOrder = "MANUAL" | "PRIORITY";
+export type BoardSummary = { id: string; name: string; cardOrder: CardOrder; columns: ColumnSummary[] };
 export type SprintSummary = { id: string; name: string; goal: string; startDate: string; endDate: string; state: SprintState; completedAt: string | null; carriedOver: number | null };
 export type ProjectMember = Person & { level: ProjectLevel };
 export type ProjectDetail = Omit<ProjectSummary, "level"> & { level: ProjectLevel; canManage: boolean; boards: BoardSummary[]; sprints: SprintSummary[]; members: ProjectMember[] };

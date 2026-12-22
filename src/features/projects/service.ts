@@ -3,7 +3,7 @@ import { db } from "../../lib/db";
 import { AppError } from "../../lib/errors";
 import { requireProject, requireWorkspace } from "../../lib/permissions";
 import { projectAccessSchema, projectSchema } from "../../lib/validation";
-import type { AccessEntry, BoardSummary, ProjectDetail, ProjectSummary, SprintSummary } from "../../lib/ticket-types";
+import type { AccessEntry, BoardSummary, CardOrder, ProjectDetail, ProjectSummary, SprintSummary } from "../../lib/ticket-types";
 import { audit } from "../audit/service";
 
 type Database = Prisma.TransactionClient;
@@ -16,15 +16,15 @@ export const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 export const boardInclude = { columns: { orderBy: { position: "asc" } } } satisfies Prisma.BoardInclude;
 type BoardRecord = Prisma.BoardGetPayload<{ include: typeof boardInclude }>;
 export function serializeBoard(board: BoardRecord): BoardSummary {
-  return { id: board.id, name: board.name, columns: board.columns.map(({ id, name, position, isDone }) => ({ id, name, position, isDone })) };
+  return { id: board.id, name: board.name, cardOrder: board.cardOrder, columns: board.columns.map(({ id, name, position, isDone }) => ({ id, name, position, isDone })) };
 }
 export function serializeSprint(sprint: Prisma.SprintGetPayload<object>): SprintSummary {
   return { id: sprint.id, name: sprint.name, goal: sprint.goal, startDate: isoDate(sprint.startDate), endDate: isoDate(sprint.endDate), state: sprint.state, completedAt: sprint.completedAt?.toISOString() ?? null, carriedOver: sprint.carriedOver };
 }
 
-export function createBoardRecord(database: Database, projectId: string, name: string, columns = DEFAULT_COLUMNS) {
+export function createBoardRecord(database: Database, projectId: string, name: string, columns = DEFAULT_COLUMNS, cardOrder?: CardOrder) {
   return database.board.create({
-    data: { projectId, name, columns: { create: columns.map((column, position) => ({ ...column, position })) } },
+    data: { projectId, name, ...(cardOrder && { cardOrder }), columns: { create: columns.map((column, position) => ({ ...column, position })) } },
     include: boardInclude,
   });
 }

@@ -216,12 +216,15 @@ export const projectSchema = z.object({
 }).strict();
 export const projectAccessSchema = z.object({ userId: idSchema, level: projectLevelSchema.nullable() }).strict();
 const columnInput = { name: z.string().trim().min(1, "Name every column.").max(40), isDone: z.boolean().default(false) };
+export const cardOrderSchema = z.enum(["MANUAL", "PRIORITY"]);
 export const boardSchema = z.object({
   name: z.string().trim().min(1, "Name the board.").max(60),
+  cardOrder: cardOrderSchema.optional(),
   columns: z.array(z.object(columnInput).strict()).min(1, "Keep at least one column.").max(12).optional(),
 }).strict();
 export const boardUpdateSchema = z.object({
   name: z.string().trim().min(1, "Name the board.").max(60).optional(),
+  cardOrder: cardOrderSchema.optional(),
   columns: z.array(z.object({ id: idSchema.optional(), ...columnInput }).strict()).min(1, "Keep at least one column.").max(12).optional(),
 }).strict();
 const sprintFields = {

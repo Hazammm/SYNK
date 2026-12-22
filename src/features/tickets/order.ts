@@ -1,6 +1,4 @@
-import type { TicketSummary } from "@/lib/ticket-types";
-
-type CardOrder = "MANUAL" | "PRIORITY";
+import type { CardOrder, TicketSummary } from "@/lib/ticket-types";
 
 type Orderable = Pick<TicketSummary, "key" | "position" | "priority" | "dueDate">;
 const RANK = { HIGH: 0, MEDIUM: 1, LOW: 2 } as const;
