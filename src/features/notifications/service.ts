@@ -3,6 +3,7 @@ import { db } from "../../lib/db";
 import { realtime } from "../../lib/realtime";
 import { extractPlainText, notificationReadSchema } from "../../lib/validation";
 import type { NotificationItem, NotificationType } from "../../lib/ticket-types";
+import { automaticAlertText } from "../../lib/alert-text";
 import { inQuietHours } from "./quiet-hours";
 import { pushPublicKey, pushToUser } from "./push";
 import { assertMailerConfigured, sendMissedAlertsEmail } from "../../lib/mailer";
@@ -38,7 +39,7 @@ function serialize(row: Row): NotificationItem {
       id: message.id, channelId: message.channelId, workspaceId: message.workspaceId, threadRootId: message.threadRootId,
       channelName: message.channel.name, direct: message.channel.type === "DM" || message.channel.type === "GROUP_DM",
     },
-    excerpt: row.comment ? excerpt(row.comment.body) : message ? excerpt(extractPlainText(message.body)) : null,
+    excerpt: row.detail ?? (row.comment ? excerpt(row.comment.body) : message ? excerpt(extractPlainText(message.body)) : null),
   };
 }
 
@@ -67,6 +68,9 @@ const PREFERENCE = {
   CHAT_MENTION: "notifyMentions", CHAT_REPLY: "notifyReplies", CHAT_REACTION: "notifyReactions",
   // Keyword alerts are opt-in through the word list, and follow the mentions switch.
   CHAT_KEYWORD: "notifyMentions",
+  TICKET_DUE: "notifyDueDates",
+  // Decided by the workspace's own setting, not by each person.
+  TIMER_AWAY: null,
 } as const;
 
 // Drops the notifications people have turned off in their settings.
@@ -74,10 +78,13 @@ export async function wantedNotifications<Entry extends Recipient>(database: Pic
   if (!entries.length) return entries;
   const people = await database.user.findMany({
     where: { id: { in: [...new Set(entries.map(entry => entry.recipientId))] } },
-    select: { id: true, notifyAssigned: true, notifyComments: true, notifyMentions: true, notifyReplies: true, notifyReactions: true },
+    select: { id: true, notifyAssigned: true, notifyComments: true, notifyMentions: true, notifyReplies: true, notifyReactions: true, notifyDueDates: true },
   });
   const byId = new Map(people.map(person => [person.id, person]));
-  return entries.filter(entry => byId.get(entry.recipientId)?.[PREFERENCE[entry.type]] ?? false);
+  return entries.filter(entry => {
+    const preference = PREFERENCE[entry.type];
+    return preference === null || (byId.get(entry.recipientId)?.[preference] ?? false);
+  });
 }
 
 export type ChatNotification = { recipientId: string; actorId: string; messageId: string; type: "CHAT_MENTION" | "CHAT_REPLY" | "CHAT_REACTION" | "CHAT_KEYWORD" };
@@ -100,9 +107,10 @@ export type Announcement = { title: string; body: string; url: string };
 function announcementOf(item: NotificationItem): Announcement {
   const who = item.actor?.name ?? "Someone";
   if (item.ticket) {
+    const automatic = automaticAlertText(item);
     const verb = { TICKET_ASSIGNED: "assigned you", TICKET_MENTION: "mentioned you on", TICKET_COMMENT: "commented on" }[item.type as "TICKET_ASSIGNED"] ?? "updated";
     return {
-      title: `${who} ${verb} ${item.ticket.key}`, body: item.excerpt ?? item.ticket.title,
+      title: automatic ?? `${who} ${verb} ${item.ticket.key}`, body: automatic ? "" : item.excerpt ?? item.ticket.title,
       url: `/w/${item.ticket.workspaceId}/board?projectId=${item.ticket.projectId}&boardId=${item.ticket.boardId}&ticket=${item.ticket.id}`,
     };
   }

@@ -20,11 +20,12 @@ export type TicketSummary = {
 export type TicketComment = { id: string; body: string; createdAt: string; author: Person };
 export type TicketDetail = TicketSummary & { description: string; reporter: Person | null; createdAt: string; updatedAt: string; comments: TicketComment[] };
 
-export type NotificationType = "TICKET_ASSIGNED" | "TICKET_COMMENT" | "TICKET_MENTION" | "CHAT_MENTION" | "CHAT_REPLY" | "CHAT_REACTION" | "CHAT_KEYWORD";
+export type NotificationType = "TICKET_ASSIGNED" | "TICKET_COMMENT" | "TICKET_MENTION" | "CHAT_MENTION" | "CHAT_REPLY" | "CHAT_REACTION" | "CHAT_KEYWORD" | "TICKET_DUE" | "TIMER_AWAY";
 export type NotificationItem = {
   id: string; type: NotificationType; createdAt: string; read: boolean; actor: Person | null;
   // Exactly one of ticket and message is set.
   ticket: { id: string; key: string; title: string; projectId: string; boardId: string; workspaceId: string } | null;
   message: { id: string; channelId: string; workspaceId: string; threadRootId: string | null; channelName: string | null; direct: boolean } | null;
+  // Words from the comment or message, or what an automatic alert says ("due in 5 days").
   excerpt: string | null;
 };

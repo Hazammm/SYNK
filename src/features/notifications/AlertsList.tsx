@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AtSign, CheckCheck, MessageSquare, MessagesSquare, SmilePlus, Tag, UserPlus } from "lucide-react";
+import { AtSign, CalendarClock, CheckCheck, MessageSquare, MessagesSquare, SmilePlus, Tag, Timer, UserPlus } from "lucide-react";
 import { Button, SkeletonList } from "@/components/Primitives";
 import type { NotificationItem, NotificationType } from "@/lib/ticket-types";
+import { automaticAlertText } from "@/lib/alert-text";
 import { messageOf, request } from "@/lib/client-http";
 import { NOTIFICATIONS_CHANGED } from "@/lib/events";
 import { formatDateTime, trackerHref } from "@/features/tickets/ui";
 import styles from "@/features/tickets/Tracker.module.css";
 
-const KINDS: Record<NotificationType, { icon: React.ReactNode; verb: string }> = {
+// `verb` follows the person's name; automatic alerts have no person behind them, so they bring their own words.
+const KINDS: Record<NotificationType, { icon: React.ReactNode; verb?: string }> = {
   TICKET_ASSIGNED: { icon: <UserPlus size={16} />, verb: "assigned you" },
   TICKET_MENTION: { icon: <AtSign size={16} />, verb: "mentioned you on" },
   TICKET_COMMENT: { icon: <MessageSquare size={16} />, verb: "commented on" },
@@ -18,6 +20,8 @@ const KINDS: Record<NotificationType, { icon: React.ReactNode; verb: string }> =
   CHAT_REPLY: { icon: <MessagesSquare size={16} />, verb: "replied to a thread in" },
   CHAT_REACTION: { icon: <SmilePlus size={16} />, verb: "reacted to your message in" },
   CHAT_KEYWORD: { icon: <Tag size={16} />, verb: "posted a word you follow in" },
+  TICKET_DUE: { icon: <CalendarClock size={16} /> },
+  TIMER_AWAY: { icon: <Timer size={16} /> },
 };
 type Filter = "all" | "unread" | "mentions" | "threads" | "reactions" | "tickets";
 const FILTERS: { id: Filter; label: string; match: (item: NotificationItem) => boolean }[] = [
@@ -35,7 +39,7 @@ function describe(item: NotificationItem) {
   if (item.ticket) {
     return {
       href: trackerHref("board", { workspaceId: item.ticket.workspaceId, projectId: item.ticket.projectId, boardId: item.ticket.boardId, ticket: item.ticket.id }),
-      text: `${who} ${KINDS[item.type].verb} ${item.ticket.key} · ${item.ticket.title}`,
+      text: automaticAlertText(item) ?? `${who} ${KINDS[item.type].verb} ${item.ticket.key} · ${item.ticket.title}`,
     };
   }
   const message = item.message!;
@@ -86,7 +90,7 @@ export default function AlertsList({ workspaceId }: { workspaceId?: string }) {
   return <div className={styles.tracker}>
     <div className={styles.alerts}>
       <div className={styles.pageHead}>
-        <div><h1>Alerts</h1><p>Mentions, direct messages, thread replies and reactions in chat, and activity on your tickets.</p></div>
+        <div><h1>Alerts</h1><p>Mentions, direct messages, thread replies and reactions in chat, activity on your tickets, and due dates.</p></div>
         <Button disabled={!unread} onClick={() => void markRead()}><CheckCheck size={15} /> Mark all as read</Button>
       </div>
       <div className={styles.chips} role="group" aria-label="Filter alerts">
@@ -96,7 +100,7 @@ export default function AlertsList({ workspaceId }: { workspaceId?: string }) {
       </div>
       {error && <p role="alert" className={styles.error}>{error} <button type="button" onClick={() => setRevision(value => value + 1)}>Retry</button></p>}
       {!items && !error && <SkeletonList label="Loading alerts…" height={64} />}
-      {items && !shown.length && <div className={styles.empty}><CheckCheck size={32} /><h2>{filter !== "all" && items.length ? "Nothing here" : "No alerts yet"}</h2><p>You will be notified here when someone mentions you, messages you, replies to your thread, reacts to your message, or assigns you a ticket.</p></div>}
+      {items && !shown.length && <div className={styles.empty}><CheckCheck size={32} /><h2>{filter !== "all" && items.length ? "Nothing here" : "No alerts yet"}</h2><p>You will be notified here when someone mentions you, messages you, replies to your thread, reacts to your message, or assigns you a ticket, and when one of your tickets is almost due.</p></div>}
       {reminders && reminders.length > 0 && <section className={styles.reminders}>
         <h2>Reminders</h2>
         <ul>{reminders.map(item => {
@@ -115,7 +119,7 @@ export default function AlertsList({ workspaceId }: { workspaceId?: string }) {
             <span aria-hidden="true">{KINDS[item.type].icon}</span>
             <div>
               <p>{!item.read && <span className={styles.srOnly}>Unread: </span>}{text}</p>
-              {item.excerpt && <p>“{item.excerpt}”</p>}
+              {item.excerpt && KINDS[item.type].verb && <p>“{item.excerpt}”</p>}
               <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
             </div>
             {!item.read && <i className={styles.unreadDot} aria-hidden="true" />}
