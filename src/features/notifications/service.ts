@@ -87,6 +87,18 @@ export async function wantedNotifications<Entry extends Recipient>(database: Pic
   });
 }
 
+export type AutomaticAlert = { recipientId: string; actorId?: string; ticketId: string; type: "TICKET_DUE" | "TIMER_AWAY"; detail: string; onceKey: string };
+
+// Alerts from the scheduler rather than from a person: due dates, and timers left running. The scheduler may ask
+// for the same alert on every tick; `onceKey` means each is stored, and announced, only the first time.
+export async function createAutomaticAlerts(entries: AutomaticAlert[]): Promise<number> {
+  const wanted = await wantedNotifications(db, entries);
+  if (!wanted.length) return 0;
+  const rows = await db.notification.createManyAndReturn({ data: wanted, skipDuplicates: true, select: { id: true } });
+  await announceNotifications(rows.map(row => row.id));
+  return rows.length;
+}
+
 export type ChatNotification = { recipientId: string; actorId: string; messageId: string; type: "CHAT_MENTION" | "CHAT_REPLY" | "CHAT_REACTION" | "CHAT_KEYWORD" };
 
 // Stores chat alerts for the people who want them. A muted channel only alerts on direct mentions.
