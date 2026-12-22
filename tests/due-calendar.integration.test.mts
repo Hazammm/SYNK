@@ -279,3 +279,214 @@ test("due calendar: allowing it later replaces the stored Google token, and a no
   assert.equal(await signIn("openid email profile", "plain"), true);
   assert.equal((await db.account.findFirstOrThrow({ where: { userId: asra } })).access_token, "allowed");
 });
+
+const expireToken = () => db.account.updateMany({ where: { userId: asra }, data: { expires_at: Math.floor(Date.now() / 1000) - 10 } });
+
+test("due calendar: a crash after an event was made does not make a second one", async () => {
+  await connect();
+  const { id, key } = await ticket("Print the menus");
+  await on();
+  await db.dueDateEvent.updateMany({ where: { ticketId: id }, data: { sent: "" } }); // Google has it, but that was never recorded
+  await edit(id, { title: "Print the new menus" });
+  assert.deepEqual(await run(), { synced: 1 });
+  assert.equal((await calendarOf(asra))!.events.size, 1);
+  assert.deepEqual(await eventsOf(asra), [`${day(5)} Due: ${key} · Print the new menus`]);
+});
+
+test("due calendar: an event deleted in Google comes back only when its ticket changes", async () => {
+  await connect();
+  const { id, key } = await ticket("Print the menus");
+  await on();
+  for (const event of (await calendarOf(asra))!.events.values()) event.status = "cancelled";
+  await run();
+  assert.deepEqual(await eventsOf(asra), []);
+  await edit(id, { dueDate: day(7) });
+  await run();
+  assert.deepEqual(await eventsOf(asra), [`${day(7)} Due: ${key} · Print the menus`]);
+  (await calendarOf(asra))!.events.clear(); // Google no longer knows the event at all
+  await edit(id, { dueDate: day(8) });
+  await run();
+  assert.deepEqual(await eventsOf(asra), [`${day(8)} Due: ${key} · Print the menus`]);
+});
+
+test("due calendar: finishing a ticket whose event is already gone in Google is not an error", async () => {
+  await connect();
+  const finished = [await ticket("Print the menus"), await ticket("Order the cups")];
+  await on();
+  const { events } = (await calendarOf(asra))!, [deleted, unknown] = events.values();
+  deleted.status = "cancelled"; // Google answers 410 for this one
+  events.delete(unknown.id); // and 404 for this one
+  for (const { id } of finished) await edit(id, { columnId: done });
+  assert.deepEqual(await run(), { synced: 1 });
+  assert.equal(await db.dueDateEvent.count({ where: { userId: asra } }), 0);
+});
+
+test("due calendar: a calendar deleted in Google turns it off, and it can be turned on again", async () => {
+  await connect();
+  await ticket("Print the menus");
+  await on();
+  calendars.clear();
+  assert.deepEqual(await run(), { synced: 1 }, "it is noticed when there is something to save");
+  await ticket("Order the cups");
+  assert.deepEqual(await run(), { synced: 0 });
+  assert.deepEqual(await getDueCalendar(asra), { available: true, connected: true, enabled: false, ask: false });
+  assert.equal(await db.dueDateEvent.count({ where: { userId: asra } }), 0);
+  await on();
+  assert.equal((await eventsOf(asra)).length, 2);
+});
+
+test("due calendar: removed access turns it off and offers Connect again, and other people are still synced", async () => {
+  await connect(); await connect(bilal);
+  await on(); await on(bilal);
+  await ticket("Print the menus");
+  const { key } = await ticket("Order the cups", { assigneeId: bilal });
+  revoked.add(asra);
+  assert.deepEqual(await run(), { synced: 1 });
+  assert.deepEqual(await getDueCalendar(asra), { available: true, connected: false, enabled: false, ask: false });
+  assert.equal(await db.dueDateEvent.count({ where: { userId: asra } }), 0);
+  assert.deepEqual(await eventsOf(bilal), [`${day(5)} Due: ${key} · Order the cups`]);
+
+  // Turning it on after removing access leads to Connect too, not to an error that keeps coming back.
+  await connect();
+  revoked.add(asra);
+  await assert.rejects(on(), status(409));
+  assert.equal((await getDueCalendar(asra)).connected, false);
+
+  // Someone who connects again just as the old access is refused keeps the new one.
+  await connect(); await expireToken();
+  trouble = async call => {
+    if (call !== "refresh") return null;
+    await db.account.updateMany({ where: { userId: asra }, data: { refresh_token: "refresh-new" } });
+    return json({ error: "invalid_grant" }, 400);
+  };
+  await assert.rejects(on(), status(409));
+  assert.equal((await getDueCalendar(asra)).connected, true);
+});
+
+test("due calendar: an expired token is replaced before a run or in the middle of it, and only once", async () => {
+  await connect();
+  await expireToken();
+  await ticket("Print the menus");
+  await on();
+  assert.deepEqual(calls, ["refresh", "POST calendar", "POST event"]);
+  await ticket("Order the cups"); await ticket("Clean the oven");
+  calls.length = 0;
+  trouble = call => { if (call === "refresh") return null; trouble = () => null; tokens.clear(); return fail(401, "authError"); };
+  assert.deepEqual(await run(), { synced: 1 });
+  assert.deepEqual(calls, ["POST event", "refresh", "POST event", "POST event"]);
+  assert.equal((await eventsOf(asra)).length, 3);
+
+  // Refused even with a new token: Synk's access is gone, and it does not keep asking for tokens.
+  await ticket("Wash the pans");
+  calls.length = 0;
+  trouble = call => call === "refresh" ? null : fail(401, "authError");
+  assert.deepEqual(await run(), { synced: 0 });
+  assert.deepEqual(calls, ["POST event", "refresh", "POST event"]);
+  assert.equal((await getDueCalendar(asra)).connected, false);
+});
+
+test("due calendar: an outage or a rate limit keeps it on, and the next run finishes the work", async () => {
+  await connect();
+  await on();
+  await ticket("Print the menus"); await ticket("Order the cups");
+  for (const problem of [() => fail(503, "backendError"), () => fail(403, "rateLimitExceeded"), offline]) {
+    trouble = problem;
+    assert.deepEqual(await run(), { synced: 0 });
+  }
+  await expireToken(); // the token cannot be replaced either
+  for (const problem of [() => fail(503, "backendError"), offline]) {
+    trouble = problem;
+    assert.deepEqual(await run(), { synced: 0 });
+  }
+  assert.deepEqual(await getDueCalendar(asra), { available: true, connected: true, enabled: true, ask: false });
+  trouble = () => null;
+  assert.deepEqual(await run(), { synced: 1 });
+  assert.equal((await eventsOf(asra)).length, 2);
+  assert.equal((await calendarOf(asra))!.events.size, 2);
+});
+
+test("due calendar: trouble in the first run does not undo turning it on, but a calendar that was never made does", async () => {
+  await connect();
+  await ticket("Print the menus");
+  for (const problem of [() => fail(500, "backendError"), offline]) {
+    trouble = problem;
+    await assert.rejects(on(), status(502));
+    assert.equal((await getDueCalendar(asra)).enabled, false);
+  }
+  trouble = call => call === "POST event" ? fail(500, "backendError") : null;
+  assert.equal((await on()).enabled, true);
+  assert.deepEqual(await eventsOf(asra), []);
+  trouble = () => null;
+  await run();
+  assert.equal((await eventsOf(asra)).length, 1);
+});
+
+test("due calendar: a date Google does not take is not tried again, and does not hold up the others", async () => {
+  await connect();
+  await on();
+  await ticket("Print the menus", { dueDate: day(6) });
+  await ticket("Someday", { dueDate: "9999-12-31" });
+  await edit((await ticket("Moved out of reach")).id, { dueDate: "9999-12-31" });
+  await ticket("Order the cups", { dueDate: day(6) });
+  assert.deepEqual(await run(), { synced: 1 });
+  assert.equal((await eventsOf(asra)).length, 2);
+  calls.length = 0;
+  await run();
+  assert.deepEqual(calls, []);
+});
+
+test("due calendar: a long list is sent over several runs", async () => {
+  await connect();
+  await on();
+  await db.ticket.createMany({ data: Array.from({ length: 60 }, (_, index) => ({ projectId, boardId, columnId: todo, key: `CAF-9${index}`, title: `Task ${index}`, assigneeId: asra, dueDate: new Date(day(5)) })) });
+  for (const [count, total] of [[50, 50], [10, 60], [0, 60]]) {
+    calls.length = 0;
+    await run();
+    assert.equal(calls.length, count);
+    assert.equal((await eventsOf(asra)).length, total);
+  }
+});
+
+test("due calendar: runs that overlap do the work once", async () => {
+  await connect();
+  const { id } = await ticket("Print the menus");
+  await on();
+  await edit(id, { title: "Print the new menus" });
+  calls.length = 0;
+  const at = new Date(clock += 2 * 60_000);
+  const results = await Promise.all(Array.from({ length: 6 }, () => syncDueCalendars(at)));
+  assert.equal(results.reduce((sum, { synced }) => sum + synced, 0), 1);
+  assert.deepEqual(calls, ["PUT event"]);
+});
+
+test("due calendar: turned off in the middle of a run, what that run still sends does not count later", async () => {
+  await connect();
+  await on();
+  const wanted = [await ticket("Print the menus"), await ticket("Order the cups")].map(({ key, title }) => `${day(5)} Due: ${key} · ${title}`).sort();
+  let turnedOff = false;
+  trouble = async call => {
+    if (call === "DELETE calendar") offline(); // so the old calendar still takes events
+    if (call === "POST event" && !turnedOff) { turnedOff = true; await off(); }
+    return null;
+  };
+  await run();
+  assert.equal((await getDueCalendar(asra)).enabled, false);
+  trouble = () => null;
+  await on();
+  assert.deepEqual(await eventsOf(asra), wanted, "the new calendar has them all");
+});
+
+test("due calendar: turned off and on again in the middle of a run, the new calendar is left alone", async () => {
+  await connect();
+  await on();
+  const wanted = [await ticket("Print the menus"), await ticket("Order the cups")].map(({ key, title }) => `${day(5)} Due: ${key} · ${title}`).sort();
+  let switched = false;
+  trouble = async call => {
+    if (call === "POST event" && !switched) { switched = true; await off(); await on(); }
+    return null;
+  };
+  assert.deepEqual(await run(), { synced: 0 }); // the run that was under way finds its calendar gone
+  assert.equal((await getDueCalendar(asra)).enabled, true);
+  assert.deepEqual(await eventsOf(asra), wanted);
+  assert.equal(calendars.size, 1);
+});
