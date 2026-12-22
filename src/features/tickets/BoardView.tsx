@@ -110,10 +110,18 @@ function Board({ project, board, userId, canWrite, initialTicket, toolbar }: { p
     const ticket = tickets?.find(item => item.id === (kind === "ticket" ? value : id));
     return ticket ? `ticket ${ticket.key}` : `column ${board.columns.find(column => column.id === value)?.name ?? ""}`;
   };
+  // Sorted boards only accept a column, so say the column and never a position.
+  const columnOf = (id: unknown) => {
+    const [kind, value] = String(id).split(":");
+    return kind === "ticket" ? tickets?.find(item => item.id === value)?.columnId : value;
+  };
+  const target = (id: unknown) => `column ${board.columns.find(column => column.id === columnOf(id))?.name ?? ""}`;
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${describe(active.id)}. Use the arrow keys to move it, Space to drop, Escape to cancel.`,
-    onDragOver: ({ active, over }) => over ? `${describe(active.id)} is over ${describe(over.id)}.` : undefined,
-    onDragEnd: ({ active, over }) => over ? `Dropped ${describe(active.id)} on ${describe(over.id)}.` : `${describe(active.id)} was put back.`,
+    onDragOver: ({ active, over }) => over ? `${describe(active.id)} is over ${byPriority ? target(over.id) : describe(over.id)}.` : undefined,
+    onDragEnd: ({ active, over }) => !over ? `${describe(active.id)} was put back.`
+      : !byPriority ? `Dropped ${describe(active.id)} on ${describe(over.id)}.`
+      : tickets?.find(item => item.id === active.id)?.columnId === columnOf(over.id) ? `${describe(active.id)} was put back.` : `Dropped ${describe(active.id)} in ${target(over.id)}; it is sorted by priority there.`,
     onDragCancel: ({ active }) => `Move cancelled. ${describe(active.id)} was put back.`,
   };
 
@@ -133,7 +141,9 @@ function Board({ project, board, userId, canWrite, initialTicket, toolbar }: { p
     if (!columnId || overId === ticketId) return;
     // The index counts every ticket in the column, including ones hidden by filters.
     const others = tickets.filter(ticket => ticket.columnId === columnId && ticket.id !== ticketId).sort(byPosition);
-    const index = kind === "ticket" ? others.findIndex(ticket => ticket.id === overId) : others.length;
+    // Sorted boards place the card themselves, so a move there is only ever "to the end of that column's manual order".
+    const index = kind === "ticket" && !byPriority ? others.findIndex(ticket => ticket.id === overId) : others.length;
+    if (byPriority && columnId === moving.columnId) return;
     const current = tickets.filter(ticket => ticket.columnId === moving.columnId).sort(byPosition).findIndex(ticket => ticket.id === ticketId);
     if (columnId === moving.columnId && index === current) return;
     others.splice(index, 0, { ...moving, columnId });
