@@ -12,7 +12,10 @@ const { createWorkspace, addMember } = await import("../src/features/workspaces/
 const { createChannel, joinChannel, listChannels, sendMessage } = await import("../src/features/chat/service");
 const { setChannelMuted } = await import("../src/features/chat/manage");
 const { getAccount, updateProfile } = await import("../src/features/account/service");
-const { announceNotifications, emailMissedAlerts, listNotifications } = await import("../src/features/notifications/service");
+const { announceNotifications, createAutomaticAlerts, emailMissedAlerts, listNotifications } = await import("../src/features/notifications/service");
+const { createTicket } = await import("../src/features/tickets/service");
+const { getProject, setProjectAccess } = await import("../src/features/projects/service");
+const { automaticAlertText } = await import("../src/lib/alert-text");
 const { setRealtime } = await import("../src/lib/realtime");
 
 // admin: workspace admin. asra and bilal: members.
@@ -179,4 +182,39 @@ test("without email settings the job does nothing", async () => {
   let calls = 0;
   assert.deepEqual(await emailMissedAlerts(new Date(), async () => { calls += 1; }), { emailed: 0 });
   assert.equal(calls, 0);
+});
+
+test("automatic alerts go out once, with their own words, and follow the due date switch", async () => {
+  const project = await db.project.findFirstOrThrow({ where: { workspaceId } });
+  await setProjectAccess(admin, project.id, { userId: asra, level: "WRITE" });
+  const ticket = await createTicket(admin, { boardId: (await getProject(admin, project.id)).boards[0].id, title: "Print the menu" });
+  const announced: { userId: string; title?: string }[] = [];
+  setRealtime({ publish: async () => {}, disconnectSession: () => {}, revokeUser: () => {}, notifyUser: async (userId, announcement) => { announced.push({ userId, title: announcement?.title }); } });
+  try {
+    for (const userId of [asra, bilal]) await clearAlerts(userId);
+    const due = { recipientId: asra, ticketId: ticket.id, type: "TICKET_DUE" as const, detail: "due tomorrow", onceKey: `test:${randomUUID()}` };
+    assert.equal(await createAutomaticAlerts([due]), 1);
+    assert.equal(await createAutomaticAlerts([due]), 0); // the scheduler's next tick
+    const [alert] = (await listNotifications(asra)).notifications;
+    assert.equal(automaticAlertText(alert), `${ticket.key} · Print the menu is due tomorrow`);
+    assert.deepEqual(announced, [{ userId: asra, title: `${ticket.key} · Print the menu is due tomorrow` }]);
+
+    // Someone who left Synk is named; the same alert to that person is about their own timer.
+    const away = { ticketId: ticket.id, type: "TIMER_AWAY" as const };
+    await createAutomaticAlerts([
+      { ...away, recipientId: admin, actorId: asra, detail: "left Synk with the timer running on", onceKey: `test:${randomUUID()}` },
+      { ...away, recipientId: asra, detail: "is still running on", onceKey: `test:${randomUUID()}` },
+    ]);
+    assert.equal(automaticAlertText((await listNotifications(admin)).notifications[0]), `Asra Khan left Synk with the timer running on ${ticket.key} · Print the menu`);
+    assert.equal(automaticAlertText((await listNotifications(asra)).notifications[0]), `Your timer is still running on ${ticket.key} · Print the menu`);
+
+    // Turning reminders off stops due date alerts, but not the workspace's timer alerts.
+    await updateProfile(asra, { notifications: { dueDates: false } });
+    assert.equal(await createAutomaticAlerts([{ ...due, onceKey: `test:${randomUUID()}` }]), 0);
+    assert.equal(await createAutomaticAlerts([{ ...away, recipientId: asra, detail: "was paused on", onceKey: `test:${randomUUID()}` }]), 1);
+
+    // Bilal cannot open the project, so an alert about its ticket stays hidden from him.
+    await createAutomaticAlerts([{ ...due, recipientId: bilal, onceKey: `test:${randomUUID()}` }]);
+    assert.equal((await listNotifications(bilal)).unread, 0);
+  } finally { setRealtime(undefined); }
 });
