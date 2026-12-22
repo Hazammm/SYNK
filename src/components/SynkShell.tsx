@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { applyTheme, useTheme } from "@/lib/theme";
 import { NOTIFICATIONS_CHANGED } from "@/lib/events";
+import { DueCalendarPrompt } from "@/features/account/DueCalendar";
 import AgentPanel from "@/features/agent/AgentPanel";
 import { useLiveAlerts } from "@/features/notifications/live";
 import QuickSwitcher from "./QuickSwitcher";
@@ -218,6 +219,7 @@ export default function SynkShell({
           </div>
         </header>
         {quickOpen && workspaceId && <QuickSwitcher workspaceId={workspaceId} onClose={() => setQuickOpen(false)} />}
+        <DueCalendarPrompt />
         <main id="synk-main" className={`${styles.main} ${flush ? styles.mainFlush : ""}`} tabIndex={-1}>{children}</main>
       </div>
     </div>
