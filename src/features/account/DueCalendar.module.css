@@ -1,0 +1,10 @@
+/* The popup that offers due dates in Google Calendar. Colours come from the theme variables in globals.css. */
+.prompt { position: fixed; z-index: 40; inset-block-end: 16px; inset-inline-end: 16px; display: grid; gap: 10px; width: min(340px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--raised); color: var(--text); box-shadow: var(--shadow-lg); animation: synk-rise-in var(--d-slow) var(--ease-out); }
+.prompt h2 { margin: 0; font-size: var(--t-md); }
+
+/* Chat has its message box at the bottom: sit above it, and move with it as it grows where the browser can. */
+.prompt[data-chat="true"] { inset-block-end: 188px; }
+@supports (anchor-name: --message-box) {
+  .prompt[data-chat="true"] ~ main [role="textbox"] { anchor-name: --message-box; }
+  .prompt[data-chat="true"] { inset-block-end: calc(anchor(--message-box top, 138px) + 50px); }
+}

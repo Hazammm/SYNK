@@ -47,7 +47,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `PORT` | No | HTTP port. Default `3000`. |
 | `HOSTNAME_BIND` | No | Address to listen on. Default `0.0.0.0`. Read by `server.ts`. |
 | `MAX_UPLOAD_MB` | No | Largest file a person can upload, 1 to 100 MB. Defaults to 25. |
-| `MISSED_EMAIL_MINUTES` | No | How long a mention or direct message stays unread before it is emailed. Defaults to 10. Needs email delivery. |
+| `MISSED_EMAIL_MINUTES` | No | How long a mention, direct message or due date reminder stays unread before it is emailed (a reminder only on the day it was sent). Defaults to 10. Needs email delivery. |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | No | Turn on web push (Settings, Notifications, **Push notifications**). Generate them with `npx web-push generate-vapid-keys`. `VAPID_SUBJECT` is a `mailto:` contact for the push services. Hidden when unset. |
 | `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | No | Single sign-on with an OpenID Connect provider (Okta, Microsoft Entra ID, Auth0, Keycloak). Register `<NEXTAUTH_URL>/api/auth/callback/oidc` as its callback. `OIDC_NAME` labels the sign-in button. |
 | `DROPBOX_APP_KEY`, `ONEDRIVE_CLIENT_ID` | No | Show **Share from Dropbox** and **Share from OneDrive** in the composer. Both are public app identifiers. |
@@ -56,7 +56,7 @@ Copy `.env.example` to `.env`. Never commit `.env`.
 | `MAILTRAP_API_TOKEN` | Production (or the SMTP set) | Mailtrap Email Sending API token. Takes precedence over SMTP. |
 | `MAIL_FROM` | With either email mode | Sender address, verified in Mailtrap. |
 | `MAILTRAP_HOST`, `MAILTRAP_PORT`, `MAILTRAP_USER`, `MAILTRAP_PASS` | Instead of the API token | Mailtrap SMTP delivery. All four are required, with `MAIL_FROM`. There is no default port: `MAILTRAP_PORT` must be set (`.env.example` uses `2525`). Port `465` uses TLS. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No; set both or neither | Google sign-in. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No; set both or neither | Google sign-in, and Google Calendar for due dates (hidden without them). |
 | `GITHUB_ID`, `GITHUB_SECRET` | No | GitHub sign-in, and linking GitHub repositories to projects. |
 | `BITBUCKET_ID`, `BITBUCKET_SECRET` | No | Bitbucket sign-in, and linking Bitbucket repositories to projects. |
 | `TRUSTED_PROXY_IPS` | Behind a reverse proxy | Comma-separated exact addresses of your proxies, so rate limits apply to each client rather than to the proxy. |
@@ -95,6 +95,8 @@ The GitHub and Bitbucket apps also power repository linking, described under [Gi
 2. Create an OAuth client ID of type **Web application**.
 3. Add `http://localhost:3000` as an authorized JavaScript origin, and `http://localhost:3000/api/auth/callback/google` as an authorized redirect URI.
 4. Put the values into `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Setting only one of the two is a configuration error.
+
+To offer **Due dates in Google Calendar** (Settings, Notifications), also enable the Google Calendar API for the same Google Cloud project, and add the scope `https://www.googleapis.com/auth/calendar.app.created` under Google Auth Platform, Data access. It lets Synk manage only calendars it created itself ("Synk due dates"), so it cannot see anyone's other events. Without Google sign-in the feature is hidden.
 
 Unverified Google emails are rejected. An existing account with the same verified email signs in and is linked to Google. A new Google user can create a workspace, or accept a pending invitation sent to their Google email. For production, add the production origin and callback URL to the OAuth client.
 
@@ -276,11 +278,11 @@ For sign-in on the live site, register these callback URLs. GitHub and Bitbucket
 | GitHub | `https://synkai.up.railway.app/api/auth/callback/github` |
 | Bitbucket | `https://synkai.up.railway.app/api/auth/callback/bitbucket` |
 
-To let anyone sign in with Google, publish the OAuth consent screen ("In production") with the homepage `https://synkai.up.railway.app`, the [privacy policy](https://synkai.up.railway.app/privacy) and the [terms](https://synkai.up.railway.app/terms). Plain sign-in needs no Google review; Google Drive and Calendar access show an "unverified app" notice until Google verifies the app.
+To let anyone sign in with Google, publish the OAuth consent screen ("In production") with the homepage `https://synkai.up.railway.app`, the [privacy policy](https://synkai.up.railway.app/privacy) and the [terms](https://synkai.up.railway.app/terms). Plain sign-in needs no Google review; Google Drive and Calendar access (including the due date calendar) show an "unverified app" notice until Google verifies the app.
 
 ### Single-instance limits
 
-This version supports one Node instance. Rate limits, Socket.IO rooms, live session revocation and the agent's one-turn-at-a-time lock are all held in process memory. Running more than one instance would need:
+This version supports one Node instance. Rate limits, Socket.IO rooms, live session revocation, the agent's one-turn-at-a-time lock and who has a Synk tab open (used for timers left running) are all held in process memory. Running more than one instance would need:
 
 - a Socket.IO adapter;
 - a shared rate-limit store;

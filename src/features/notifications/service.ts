@@ -3,7 +3,8 @@ import { db } from "../../lib/db";
 import { realtime } from "../../lib/realtime";
 import { extractPlainText, notificationReadSchema } from "../../lib/validation";
 import type { NotificationItem, NotificationType } from "../../lib/ticket-types";
-import { inQuietHours } from "./quiet-hours";
+import { automaticAlertText } from "../../lib/alert-text";
+import { inQuietHours, localClock } from "./quiet-hours";
 import { pushPublicKey, pushToUser } from "./push";
 import { assertMailerConfigured, sendMissedAlertsEmail } from "../../lib/mailer";
 
@@ -38,7 +39,7 @@ function serialize(row: Row): NotificationItem {
       id: message.id, channelId: message.channelId, workspaceId: message.workspaceId, threadRootId: message.threadRootId,
       channelName: message.channel.name, direct: message.channel.type === "DM" || message.channel.type === "GROUP_DM",
     },
-    excerpt: row.comment ? excerpt(row.comment.body) : message ? excerpt(extractPlainText(message.body)) : null,
+    excerpt: row.detail ?? (row.comment ? excerpt(row.comment.body) : message ? excerpt(extractPlainText(message.body)) : null),
   };
 }
 
@@ -67,6 +68,9 @@ const PREFERENCE = {
   CHAT_MENTION: "notifyMentions", CHAT_REPLY: "notifyReplies", CHAT_REACTION: "notifyReactions",
   // Keyword alerts are opt-in through the word list, and follow the mentions switch.
   CHAT_KEYWORD: "notifyMentions",
+  TICKET_DUE: "notifyDueDates",
+  // Decided by the workspace's own setting, not by each person.
+  TIMER_AWAY: null,
 } as const;
 
 // Drops the notifications people have turned off in their settings.
@@ -74,10 +78,25 @@ export async function wantedNotifications<Entry extends Recipient>(database: Pic
   if (!entries.length) return entries;
   const people = await database.user.findMany({
     where: { id: { in: [...new Set(entries.map(entry => entry.recipientId))] } },
-    select: { id: true, notifyAssigned: true, notifyComments: true, notifyMentions: true, notifyReplies: true, notifyReactions: true },
+    select: { id: true, notifyAssigned: true, notifyComments: true, notifyMentions: true, notifyReplies: true, notifyReactions: true, notifyDueDates: true },
   });
   const byId = new Map(people.map(person => [person.id, person]));
-  return entries.filter(entry => byId.get(entry.recipientId)?.[PREFERENCE[entry.type]] ?? false);
+  return entries.filter(entry => {
+    const preference = PREFERENCE[entry.type];
+    return preference === null || (byId.get(entry.recipientId)?.[preference] ?? false);
+  });
+}
+
+export type AutomaticAlert = { recipientId: string; actorId?: string; ticketId: string; type: "TICKET_DUE" | "TIMER_AWAY"; detail: string; onceKey: string };
+
+// Alerts from the scheduler rather than from a person: due dates, and timers left running. The scheduler may ask
+// for the same alert on every tick; `onceKey` means each is stored, and announced, only the first time.
+export async function createAutomaticAlerts(entries: AutomaticAlert[]): Promise<number> {
+  const wanted = await wantedNotifications(db, entries);
+  if (!wanted.length) return 0;
+  const rows = await db.notification.createManyAndReturn({ data: wanted, skipDuplicates: true, select: { id: true } });
+  await announceNotifications(rows.map(row => row.id));
+  return rows.length;
 }
 
 export type ChatNotification = { recipientId: string; actorId: string; messageId: string; type: "CHAT_MENTION" | "CHAT_REPLY" | "CHAT_REACTION" | "CHAT_KEYWORD" };
@@ -100,9 +119,10 @@ export type Announcement = { title: string; body: string; url: string };
 function announcementOf(item: NotificationItem): Announcement {
   const who = item.actor?.name ?? "Someone";
   if (item.ticket) {
+    const automatic = automaticAlertText(item);
     const verb = { TICKET_ASSIGNED: "assigned you", TICKET_MENTION: "mentioned you on", TICKET_COMMENT: "commented on" }[item.type as "TICKET_ASSIGNED"] ?? "updated";
     return {
-      title: `${who} ${verb} ${item.ticket.key}`, body: item.excerpt ?? item.ticket.title,
+      title: automatic ?? `${who} ${verb} ${item.ticket.key}`, body: automatic ? "" : item.excerpt ?? item.ticket.title,
       url: `/w/${item.ticket.workspaceId}/board?projectId=${item.ticket.projectId}&boardId=${item.ticket.boardId}&ticket=${item.ticket.id}`,
     };
   }
@@ -132,21 +152,25 @@ export async function announceNotifications(ids: string[]) {
   }));
 }
 
-// "You missed" emails: chat mentions and direct messages still unread MISSED_EMAIL_MINUTES (default 10) after
-// they arrived. One email per person per run lists them all, and each alert is emailed at most once. Alerts
-// older than two days, in channels the person has since left, or arriving while they are paused or in quiet
-// hours wait (or lapse) instead. Runs from the scheduler; does nothing until email delivery is configured.
+// "You missed" emails: chat mentions, direct messages and due date reminders still unread MISSED_EMAIL_MINUTES
+// (default 10) after they arrived. One email per person per run lists them all, and each alert is emailed at most
+// once. Alerts older than two days, in channels or on tickets that are no longer theirs, or arriving while they are
+// paused or in quiet hours wait (or lapse) instead. Runs from the scheduler; does nothing until email delivery is
+// configured.
 const missedDelay = () => (Number(process.env.MISSED_EMAIL_MINUTES) || 10) * 60_000;
 const TWO_DAYS = 2 * 24 * 60 * 60_000;
 
 export async function emailMissedAlerts(now = new Date(), send = sendMissedAlertsEmail) {
   try { assertMailerConfigured(); } catch { return { emailed: 0 }; }
+  const waiting = {
+    readAt: null, emailedAt: null,
+    OR: [{ type: "CHAT_MENTION", message: { deletedAt: null } }, { type: "TICKET_DUE", ticket: { column: { isDone: false } } }],
+  } satisfies Prisma.NotificationWhereInput;
   const due = await db.notification.findMany({
     where: {
-      type: "CHAT_MENTION", readAt: null, emailedAt: null,
+      ...waiting,
       createdAt: { lt: new Date(now.getTime() - missedDelay()), gt: new Date(now.getTime() - TWO_DAYS) },
       recipient: { emailMissed: true, email: { not: null } },
-      message: { deletedAt: null },
     },
     include: { ...include, recipient: { select: { id: true, name: true, email: true, notificationsPausedUntil: true, quietFrom: true, quietTo: true, timezone: true } } },
     orderBy: { createdAt: "asc" }, take: 200,
@@ -156,15 +180,17 @@ export async function emailMissedAlerts(now = new Date(), send = sendMissedAlert
     const rows = due.filter(row => row.recipientId === recipientId);
     const person = rows[0].recipient;
     if ((person.notificationsPausedUntil?.getTime() ?? 0) > now.getTime() || inQuietHours(now, person.quietFrom, person.quietTo, person.timezone)) continue;
-    const joined = new Set((await db.channelMember.findMany({
-      where: { userId: recipientId, channelId: { in: rows.map(row => row.message!.channelId) } }, select: { channelId: true },
-    })).map(row => row.channelId));
-    const visible = rows.filter(row => joined.has(row.message!.channelId));
-    // Claim the alerts first, so two overlapping runs never email the same one.
-    const claimed = await db.notification.updateMany({ where: { id: { in: visible.map(row => row.id) }, emailedAt: null }, data: { emailedAt: now } });
-    if (!claimed.count) continue;
+    // A reminder says how many days are left, so it is only true on the day it was made.
+    const today = localClock(now, person.timezone).day;
+    const current = rows.filter(row => row.type !== "TICKET_DUE" || localClock(row.createdAt, person.timezone).day === today);
+    // Claim the alerts still worth emailing first, so two overlapping runs never email the same one.
+    const claimed = new Set((await db.notification.updateManyAndReturn({
+      where: { AND: [waiting, visibleTo(recipientId), { id: { in: current.map(row => row.id) } }, { OR: [{ ticketId: null }, { ticket: { assigneeId: recipientId } }] }] },
+      data: { emailedAt: now }, select: { id: true },
+    })).map(row => row.id));
+    if (!claimed.size) continue;
     try {
-      await send({ email: person.email!, name: person.name ?? "there", alerts: visible.slice(0, 10).map(row => {
+      await send({ email: person.email!, name: person.name ?? "there", alerts: current.filter(row => claimed.has(row.id)).map(row => {
         const item = announcementOf(serialize(row));
         return { title: item.title, excerpt: item.body, url: item.url };
       }) });

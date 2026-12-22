@@ -10,7 +10,7 @@ const MODULES = [
   { name: "Chat", tone: styles.mint, text: "Channels, threads and DMs. Polls for the important stuff, like the launch day snack." },
   { name: "Tickets", tone: styles.butter, text: "A board for every project, sprints, and a burndown chart that shows if you'll make the deadline." },
   { name: "Docs", tone: styles.white, text: "Briefs, notes and checklists as Markdown pages, kept next to the tickets they're about." },
-  { name: "Time", tone: styles.mint, text: "Start a timer on a ticket. See who worked on what this week, and export it as CSV." },
+  { name: "Time", tone: styles.mint, text: "Start a timer on a ticket. See who worked on what this week, and export it to Excel with charts." },
 ];
 
 const RULES = [

@@ -9,18 +9,23 @@ export function parseClock(value: string): number | null {
 
 export const formatClock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
-// Minutes after midnight at `now` in a time zone; the server's zone if it is empty or unknown.
-function localMinutes(now: Date, timeZone: string) {
-  try {
-    const parts = new Intl.DateTimeFormat("en-GB", { timeZone: timeZone || undefined, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(now);
-    return Number(parts.find(part => part.type === "hour")!.value) * 60 + Number(parts.find(part => part.type === "minute")!.value);
-  } catch {
-    return now.getHours() * 60 + now.getMinutes();
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+// The calendar day ("2026-12-22") and minutes after midnight at `now` in a time zone; the server's zone if it is
+// empty or unknown. Formatters are slow to make and the scheduler asks for many people at once, so they are kept.
+export function localClock(now: Date, timeZone: string) {
+  let clock = clocks.get(timeZone);
+  if (!clock) {
+    const make = (zone?: string) => new Intl.DateTimeFormat("en-GB", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    try { clock = make(timeZone || undefined); } catch { clock = make(); }
+    clocks.set(timeZone, clock);
   }
+  const { year, month, day, hour, minute } = Object.fromEntries(clock.formatToParts(now).map(part => [part.type, part.value]));
+  return { day: `${year}-${month}-${day}`, minutes: Number(hour) * 60 + Number(minute) };
 }
 
 export function inQuietHours(now: Date, from: number | null, to: number | null, timeZone: string): boolean {
   if (from === null || to === null || from === to) return false;
-  const minutes = localMinutes(now, timeZone);
+  const { minutes } = localClock(now, timeZone);
   return from < to ? minutes >= from && minutes < to : minutes >= from || minutes < to;
 }

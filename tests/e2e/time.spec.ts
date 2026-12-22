@@ -53,9 +53,23 @@ test("time: start and stop a timer from a ticket, add time by hand, see the week
   await expect(entries.getByText("Charts")).toBeVisible();
   await expect(entries.getByRole("row")).toHaveCount(3); // header and two entries
 
-  const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export CSV" }).click();
-  const csv = await readFile(await (await downloading).path(), "utf8");
+  // The Export menu offers an Excel report and the plain rows. Escape closes it and gives focus back to the button.
+  const exportButton = page.getByRole("button", { name: "Export", exact: true });
+  await exportButton.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Excel report" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu", { name: "Export" })).toHaveCount(0);
+  await expect(exportButton).toBeFocused();
+  const exportAs = async (kind: string) => {
+    const downloading = page.waitForEvent("download");
+    await exportButton.click();
+    await page.getByRole("menuitem", { name: kind }).click();
+    return downloading;
+  };
+  const workbook = await exportAs("Excel report");
+  expect(workbook.suggestedFilename()).toMatch(/^synk-time-tim-\d{4}-\d\d-\d\d\.xlsx$/);
+  expect((await readFile(await workbook.path())).toString("latin1", 0, 2)).toBe("PK"); // a zip container
+  const csv = await readFile(await (await exportAs("CSV")).path(), "utf8");
   expect(csv).toContain('"Date","Person","Ticket","Title","Start","End","Hours","Note"');
   expect(csv).toContain('"TIM-1","Build the report"');
   expect(csv).toContain('"1.5","Charts"');

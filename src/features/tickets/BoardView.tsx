@@ -11,6 +11,7 @@ import { Avatar, Badge, Button } from "@/components/Primitives";
 import type { BoardSummary, ColumnSummary, ProjectDetail, TicketSummary } from "@/lib/ticket-types";
 import { TICKETS_CHANGED } from "@/lib/agent-types";
 import { messageOf, request } from "@/lib/client-http";
+import { compareTickets } from "./order";
 import BoardSettings from "./BoardSettings";
 import TicketDrawer, { type DrawerTarget } from "./TicketDrawer";
 import { formatDate, initials, localToday, PRIORITIES, priorityOf, syncUrl, type Selection } from "./ui";
@@ -19,7 +20,7 @@ import styles from "./Tracker.module.css";
 type Props = { project: ProjectDetail; userId: string; initial: Selection; onProjectChange: () => void };
 type Filters = { assigneeId: string; priority: string; columnId: string; sprintId: string };
 const NO_FILTERS: Filters = { assigneeId: "", priority: "", columnId: "", sprintId: "" };
-const byPosition = (a: TicketSummary, b: TicketSummary) => a.position - b.position || (a.key < b.key ? -1 : 1);
+const byPosition = compareTickets("MANUAL"); // the stored order, which drops are computed against
 const COLUMN_STEP = 292; // column width + gap in Tracker.module.css; one arrow key press moves one column
 
 export default function BoardView({ project, userId, initial, onProjectChange }: Props) {
@@ -33,8 +34,8 @@ export default function BoardView({ project, userId, initial, onProjectChange }:
     <label className={styles.picker}><span className={styles.srOnly}>Board</span><select value={board?.id ?? ""} onChange={event => setBoardId(event.target.value)}>
       {project.boards.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
     </select></label>
-    {canWrite && board && <Button variant="quiet" onClick={() => setPanel("settings")}><Settings2 size={15} /> Board settings</Button>}
-    {canWrite && <Button variant="quiet" onClick={() => setPanel("new")}><Plus size={15} /> New board</Button>}
+    {canWrite && board && <Button onClick={() => setPanel("settings")}><Settings2 size={15} /> Board settings</Button>}
+    {canWrite && <Button onClick={() => setPanel("new")}><Plus size={15} /> New board</Button>}
   </>;
   return <>
     {board
@@ -101,16 +102,26 @@ function Board({ project, board, userId, canWrite, initialTicket, toolbar }: { p
   const columns = board.columns.filter(column => !filters.columnId || column.id === filters.columnId);
   const filtered = Object.values(filters).some(Boolean);
   const shown = visible.filter(ticket => columns.some(column => column.id === ticket.columnId)).length;
+  const byPriority = board.cardOrder === "PRIORITY";
+  const compare = compareTickets(board.cardOrder);
   const dragging = tickets?.find(ticket => ticket.id === draggingId);
   const describe = (id: unknown) => {
     const [kind, value] = String(id).split(":");
     const ticket = tickets?.find(item => item.id === (kind === "ticket" ? value : id));
     return ticket ? `ticket ${ticket.key}` : `column ${board.columns.find(column => column.id === value)?.name ?? ""}`;
   };
+  // Sorted boards only accept a column, so say the column and never a position.
+  const columnOf = (id: unknown) => {
+    const [kind, value] = String(id).split(":");
+    return kind === "ticket" ? tickets?.find(item => item.id === value)?.columnId : value;
+  };
+  const target = (id: unknown) => `column ${board.columns.find(column => column.id === columnOf(id))?.name ?? ""}`;
   const announcements: Announcements = {
     onDragStart: ({ active }) => `Picked up ${describe(active.id)}. Use the arrow keys to move it, Space to drop, Escape to cancel.`,
-    onDragOver: ({ active, over }) => over ? `${describe(active.id)} is over ${describe(over.id)}.` : undefined,
-    onDragEnd: ({ active, over }) => over ? `Dropped ${describe(active.id)} on ${describe(over.id)}.` : `${describe(active.id)} was put back.`,
+    onDragOver: ({ active, over }) => over ? `${describe(active.id)} is over ${byPriority ? target(over.id) : describe(over.id)}.` : undefined,
+    onDragEnd: ({ active, over }) => !over ? `${describe(active.id)} was put back.`
+      : !byPriority ? `Dropped ${describe(active.id)} on ${describe(over.id)}.`
+      : tickets?.find(item => item.id === active.id)?.columnId === columnOf(over.id) ? `${describe(active.id)} was put back.` : `Dropped ${describe(active.id)} in ${target(over.id)}; it is sorted by priority there.`,
     onDragCancel: ({ active }) => `Move cancelled. ${describe(active.id)} was put back.`,
   };
 
@@ -130,7 +141,9 @@ function Board({ project, board, userId, canWrite, initialTicket, toolbar }: { p
     if (!columnId || overId === ticketId) return;
     // The index counts every ticket in the column, including ones hidden by filters.
     const others = tickets.filter(ticket => ticket.columnId === columnId && ticket.id !== ticketId).sort(byPosition);
-    const index = kind === "ticket" ? others.findIndex(ticket => ticket.id === overId) : others.length;
+    // Sorted boards place the card themselves, so a move there is only ever "to the end of that column's manual order".
+    const index = kind === "ticket" && !byPriority ? others.findIndex(ticket => ticket.id === overId) : others.length;
+    if (byPriority && columnId === moving.columnId) return;
     const current = tickets.filter(ticket => ticket.columnId === moving.columnId).sort(byPosition).findIndex(ticket => ticket.id === ticketId);
     if (columnId === moving.columnId && index === current) return;
     others.splice(index, 0, { ...moving, columnId });
@@ -162,6 +175,7 @@ function Board({ project, board, userId, canWrite, initialTicket, toolbar }: { p
       {select("columnId", "Status", board.columns.map(column => ({ value: column.id, label: column.name })))}
       {select("sprintId", "Sprint", [{ value: "none", label: "No sprint (backlog)" }, ...project.sprints.map(sprint => ({ value: sprint.id, label: sprint.state === "COMPLETED" ? `${sprint.name} (completed)` : sprint.name }))])}
       {filtered && <Button variant="quiet" onClick={() => setFilters(NO_FILTERS)}><X size={14} /> Clear filters</Button>}
+      {byPriority && <span className={styles.sorted}>Sorted by priority</span>}
       <span className={styles.count} role="status">{tickets ? (filtered ? `${shown} of ${tickets.length} tickets` : `${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"}`) : "Loading tickets…"}</span>
     </div>
     {error && <p role="alert" className={styles.error}>{error} <button type="button" onClick={() => setRevision(value => value + 1)}>Reload board</button></p>}
@@ -170,7 +184,7 @@ function Board({ project, board, userId, canWrite, initialTicket, toolbar }: { p
       onDragStart={event => setDraggingId(String(event.active.id))} onDragCancel={() => setDraggingId(null)} onDragEnd={event => void dragEnd(event)}>
       <div className={styles.board}>
         {columns.map(column => <Column key={column.id} column={column} canWrite={canWrite} loading={!tickets}
-          tickets={visible.filter(ticket => ticket.columnId === column.id).sort(byPosition)} hidden={filtered ? (tickets ?? []).filter(ticket => ticket.columnId === column.id).length : 0}
+          tickets={visible.filter(ticket => ticket.columnId === column.id).sort(compare)} hidden={filtered ? (tickets ?? []).filter(ticket => ticket.columnId === column.id).length : 0}
           today={today} onOpen={ticketId => openTicket({ ticketId })} onAdd={() => openTicket({ columnId: column.id })} />)}
       </div>
       <DragOverlay>{dragging && <TicketCard ticket={dragging} overdue={false} overlay />}</DragOverlay>

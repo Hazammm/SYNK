@@ -29,10 +29,10 @@ async function requireTicket(userId: string, ticketId: string, action: ProjectAc
 }
 
 // Locking the person's row means two timers started at once cannot both be running.
-const lockUser = (database: Database, userId: string) => database.$executeRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+export const lockUser = (database: Database, userId: string) => database.$executeRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
 
 // A timer left running for more than a day stops counting at 24 hours.
-const endFor = (startedAt: Date, now: Date) => new Date(Math.min(now.getTime(), startedAt.getTime() + MAX_ENTRY_HOURS * HOUR_MS));
+export const endFor = (startedAt: Date, now: Date) => new Date(Math.min(now.getTime(), startedAt.getTime() + MAX_ENTRY_HOURS * HOUR_MS));
 
 async function stopRunning(database: Database, userId: string, now: Date) {
   const running = await database.timeEntry.findFirst({ where: { userId, endedAt: null } });
@@ -42,9 +42,9 @@ async function stopRunning(database: Database, userId: string, now: Date) {
 
 export async function getActiveTimer(userId: string): Promise<TimeEntry | null> {
   const running = await db.timeEntry.findFirst({
-    where: { userId, endedAt: null, project: { access: { some: { userId } } } }, include,
+    where: { userId, endedAt: null, project: { access: { some: { userId } } } }, include: { ...include, project: { select: { workspace: { select: { timerAway: true } } } } },
   });
-  return running && serialize(running, userId);
+  return running && { ...serialize(running, userId), timerAway: running.project.workspace.timerAway };
 }
 
 // Starting a timer stops the one already running, so each person has at most one.

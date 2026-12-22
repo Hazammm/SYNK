@@ -49,10 +49,10 @@ export async function refreshGoogle(account: StoredAccount) {
     }),
     signal: AbortSignal.timeout(10_000),
   }).catch(() => null);
-  const tokens = response?.ok
-    ? await response.json().catch(() => null) as { access_token?: string; expires_in?: number; refresh_token?: string } | null
-    : null;
-  if (!tokens?.access_token) throw new AppError(409, "Connect Google Drive to attach files from Drive.");
+  const tokens = await response?.json().catch(() => null) as { access_token?: string; expires_in?: number; refresh_token?: string; error?: string } | null | undefined;
+  // The person removed Synk's access, or it expired. Any other failure may work on the next try.
+  if (tokens?.error === "invalid_grant") throw new AppError(409, "Connect Google Drive to attach files from Drive.");
+  if (!tokens?.access_token) throw new AppError(502, "Google could not be reached.");
   await db.account.update({
     where: { id: account.id },
     data: {

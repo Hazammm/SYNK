@@ -97,6 +97,8 @@ const storedTokens = (account: OAuthTokens) => ({
   access_token: account.access_token, refresh_token: account.refresh_token, expires_at: account.expires_at,
   scope: account.scope ?? (typeof account.scopes === "string" ? account.scopes : undefined),
 });
+// Google access given after sign-in, for the feature that needs it: Drive files, the meeting status, due dates.
+const GOOGLE_FEATURE_SCOPES = ["drive.readonly", "calendar.readonly", "calendar.app.created"].map(name => `https://www.googleapis.com/auth/${name}`);
 const prismaAdapter = PrismaAdapter(db);
 
 export const authOptions: NextAuthOptions = {
@@ -136,9 +138,9 @@ export const authOptions: NextAuthOptions = {
         if (existing) {
           // A later Google consent (chat asks for Drive, settings for Calendar) must replace the stored token.
           // The adapter only writes tokens the first time the account is linked.
-          // A normal sign-in does not include Drive, so leave an existing Drive grant in place.
+          // A normal sign-in includes none of these, so leave what was granted before in place.
           const scope = account.scope ?? "";
-          if (account.access_token && (scope.includes("https://www.googleapis.com/auth/drive.readonly") || scope.includes("https://www.googleapis.com/auth/calendar.readonly"))) {
+          if (account.access_token && GOOGLE_FEATURE_SCOPES.some(item => scope.includes(item))) {
             await db.account.updateMany({
               where: { provider: "google", providerAccountId: account.providerAccountId },
               data: {

@@ -44,6 +44,7 @@ import { github } from "../src/features/integrations/providers/github";
 import { bitbucket } from "../src/features/integrations/providers/bitbucket";
 import { base32Decode, base32Encode, hashRecoveryCode, openSecret, sealSecret, totpCode, verifyTotp } from "../src/lib/totp";
 import { parseSearchQuery } from "../src/features/search/service";
+import { compareTickets } from "../src/features/tickets/order";
 
 test("ticket keys are found in pull request titles and branch names", () => {
   assert.deepEqual(ticketKeysIn("SYN-12 fix login", "SYN"), ["SYN-12"]);
@@ -974,4 +975,167 @@ test("behind a platform proxy, the client address comes from its header, and any
   assert.equal(clientIpFromHeader("::ffff:198.51.100.4"), "198.51.100.4");
   assert.equal(clientIpFromHeader(["203.0.113.9", "6.6.6.6"]), "203.0.113.9");
   for (const bad of [undefined, "", "unknown", "1.2.3.4, 5.6.7.8", "<script>", "999.1.1.1"]) assert.equal(clientIpFromHeader(bad), null);
+});
+
+test("card order: manual keeps positions, priority sorts High to Low then by due date", () => {
+  const card = (key: string, priority: "LOW" | "MEDIUM" | "HIGH", position: number, dueDate: string | null = null) => ({ key, priority, position, dueDate });
+  const sorted = (order: "MANUAL" | "PRIORITY", cards: ReturnType<typeof card>[]) => [...cards].sort(compareTickets(order)).map(item => item.key);
+  const cards = [card("A-1", "LOW", 0), card("A-2", "HIGH", 3), card("A-3", "MEDIUM", 1, "2026-05-01"), card("A-4", "HIGH", 2, "2026-06-01"), card("A-5", "HIGH", 1, "2026-05-02"), card("A-6", "MEDIUM", 4)];
+  assert.deepEqual(sorted("MANUAL", cards), ["A-1", "A-3", "A-5", "A-4", "A-2", "A-6"]);
+  // High first; dated before undated, nearest first; Medium and Low follow.
+  assert.deepEqual(sorted("PRIORITY", cards), ["A-5", "A-4", "A-2", "A-3", "A-6", "A-1"]);
+  // Equal priority and equal (or no) due date fall back to position, then key.
+  assert.deepEqual(sorted("PRIORITY", [card("B-2", "LOW", 1), card("B-1", "LOW", 1), card("B-0", "LOW", 0)]), ["B-0", "B-1", "B-2"]);
+  assert.deepEqual(sorted("PRIORITY", [card("C-2", "HIGH", 0, "2026-05-01"), card("C-1", "HIGH", 1, "2026-05-01")]), ["C-2", "C-1"]);
+});
+
+// Reads an Excel file back through the zip's directory, checking every size and checksum on the way.
+async function unzip(bytes: Uint8Array) {
+  const { crc32 } = await import("node:zlib");
+  const file = Buffer.from(bytes), end = file.length - 22, files = new Map<string, string>();
+  assert.equal(file.readUInt32LE(end), 0x06054b50);
+  let at = file.readUInt32LE(end + 16);
+  assert.equal(at + file.readUInt32LE(end + 12), end); // the directory ends where the closing record starts
+  for (let left = file.readUInt16LE(end + 10); left > 0; left--) {
+    const name = file.readUInt16LE(at + 28), local = file.readUInt32LE(at + 42), start = local + 30 + name;
+    const data = file.subarray(start, start + file.readUInt32LE(at + 24));
+    assert.deepEqual([file.readUInt32LE(at), file.readUInt32LE(local)], [0x02014b50, 0x04034b50]);
+    assert.deepEqual(file.subarray(local + 4, local + 30), file.subarray(at + 6, at + 32)); // both headers say the same
+    assert.equal(file.readUInt32LE(at + 16), crc32(data));
+    files.set(file.toString("utf8", at + 46, at + 46 + name), data.toString("utf8"));
+    at += 46 + name;
+  }
+  assert.equal(at, end);
+  return files;
+}
+type SheetCell = { style: number; text?: string; formula?: string; value?: number };
+const cellsOf = (xml: string) => new Map([...xml.matchAll(/<c r="([A-Z]\d+)" s="(\d+)"([^>]*?)(?:\/>|>([^]*?)<\/c>)/g)].map(([, place, style, type, content = ""]): [string, SheetCell] => {
+  const inside = (tag: string) => new RegExp(`<${tag}>([^]*?)</${tag}>`).exec(content)?.[1], value = inside("v");
+  return [place, { style: Number(style), ...(type.includes("inlineStr") ? { text: inside("t") } : { formula: inside("f"), value: value === undefined ? undefined : Number(value) }) }];
+}));
+// The week from Monday 14 December 2026. Ticket number `index` has one entry of `index + 1` times ten minutes.
+const excelWeek = { project: { name: "Cafeteria", key: "CAF" }, days: weekDays(new Date(2026, 11, 14)), now: new Date(2026, 11, 18, 14, 5), onlyMine: false };
+const excelEntries = (count: number, title = (index: number) => `Ticket ${index}`) => Array.from({ length: count }, (_, index) => {
+  const start = new Date(2026, 11, 14 + index % 5, 9, 30);
+  return {
+    id: String(index), startedAt: start.toISOString(), endedAt: new Date(start.getTime() + (index + 1) * 600_000).toISOString(), note: "", mine: index % 2 === 0,
+    user: { id: `u${index % 2}`, name: index % 2 ? "Bilal" : "Asra" }, ticket: { id: `t${index}`, key: `CAF-${index}`, title: title(index), projectId: "p" },
+  };
+});
+
+test("Excel files are zip containers with correct sizes, positions and checksums", async () => {
+  const { zip } = await import("../src/lib/xlsx"), { timeWorkbook } = await import("../src/features/time/workbook");
+  const entries: [string, string][] = [["a.xml", "123456789"], ["folder/b.xml", "قہوہ & café 😀"], ["empty.xml", ""]];
+  assert.deepEqual([...await unzip(zip(entries))], entries);
+  const report = await unzip(timeWorkbook({ ...excelWeek, entries: excelEntries(3) }));
+  // Every part is declared, and every relationship leads to a part that exists.
+  const declared = [...report.get("[Content_Types].xml")!.matchAll(/PartName="\/(.*?)"/g)].map(match => match[1]);
+  assert.deepEqual(declared.sort(), [...report.keys()].filter(name => !name.endsWith(".rels") && name !== "[Content_Types].xml").sort());
+  for (const [name, xml] of report) for (const [, target] of name.endsWith(".rels") ? xml.matchAll(/Target="(.*?)"/g) : []) {
+    assert.ok(report.has(new URL(target, `file:///${name.replace("_rels/", "")}`).pathname.slice(1)), `${name} -> ${target}`);
+  }
+});
+test("Excel text is escaped, loses only what XML forbids, and never becomes a formula", async () => {
+  const { escapeXml } = await import("../src/lib/xlsx"), { timeWorkbook } = await import("../src/features/time/workbook");
+  assert.equal(escapeXml(`<b>"R&D"</b>`), "&#60;b&#62;&#34;R&#38;D&#34;&#60;/b&#62;");
+  assert.equal(escapeXml("a\u0000b\u001Bc\uFFFFd\uD83De"), "abcde"); // control codes and half an emoji
+  assert.equal(escapeXml("tab\tline\nمینو 😀"), "tab\tline\nمینو 😀");
+  const titles = ['=HYPERLINK("http://evil.test")', "+1", "-2", "@x"];
+  const files = await unzip(timeWorkbook({ ...excelWeek, entries: excelEntries(4, index => titles[index]).reverse() }));
+  const report = cellsOf(files.get("xl/worksheets/sheet1.xml")!), rows = cellsOf(files.get("xl/worksheets/sheet2.xml")!);
+  assert.deepEqual(["D2", "D3", "D4", "D5"].map(place => rows.get(place)!.text), titles.map(escapeXml));
+  assert.ok([...report.values()].some(cell => cell.text === escapeXml(titles[0])));
+  // The file's own totals are its only formulas, and a text cell stays text even after someone edits it.
+  assert.ok([...report.values(), ...rows.values()].every(({ formula }) => !formula || /^SUM\(([CG])\d+:\1\d+\)$/.test(formula)));
+  const styles = [...files.get("xl/styles.xml")!.split("<cellXfs")[1].matchAll(/<xf (.*?)>/g)].map(match => match[1]);
+  assert.match(styles[rows.get("D2")!.style], /quotePrefix="1"/);
+});
+test("Excel dates and times are real numbers on the reader's own clock", async () => {
+  const { serial } = await import("../src/lib/xlsx"), { timeWorkbook } = await import("../src/features/time/workbook");
+  assert.deepEqual([serial(new Date(1970, 0, 1)), serial(new Date(2026, 11, 14)), serial(new Date(2026, 11, 14, 18))], [25_569, 46_370, 46_370.75]);
+  const [first] = excelEntries(1);
+  const late = { ...first, startedAt: new Date(2026, 11, 17, 22, 30).toISOString(), endedAt: new Date(2026, 11, 18, 0, 45).toISOString() };
+  const running = { ...first, startedAt: new Date(2026, 11, 18, 12, 35).toISOString(), endedAt: null, note: "Menu" };
+  const rows = cellsOf((await unzip(timeWorkbook({ ...excelWeek, entries: [running, late, first] }))).get("xl/worksheets/sheet2.xml")!);
+  // Days, minutes past midnight and hours, so that a rounding difference in the last digit does not matter.
+  const row = (number: number) => { const [day, start, end, spent] = ["A", "E", "F", "G"].map(column => rows.get(column + number)!.value); return [day, Math.round((start! - day!) * 1440), end && Math.round((end - day!) * 1440), Math.round(spent! * 100) / 100]; };
+  assert.deepEqual(row(2), [46_370, 570, 580, 0.17]); // oldest first
+  assert.deepEqual(row(3), [46_373, 1350, 1485, 2.25]); // past midnight, the end is on the next day
+  assert.deepEqual([row(4), rows.get("H4")!.text], [[46_374, 755, undefined, 1.5], "running, counted up to 14:05 · Menu"]);
+});
+
+const rowWith = (cells: Map<string, SheetCell>, text: string) => Number([...cells].find(([, cell]) => cell.text === text)![0].slice(1));
+const references = (chart: string) => [...chart.matchAll(/<c:f>(.*?)<\/c:f>/g)].map(match => match[1]);
+const stored = (chart: string, series = 1) => [...chart.split("<c:val>")[series].split("</c:val>")[0].matchAll(/<c:v>(.*?)<\/c:v>/g)].map(match => Number(match[1]));
+
+test("Excel charts follow their table whatever its length, and never cover the next one", async () => {
+  const { timeWorkbook } = await import("../src/features/time/workbook");
+  for (const [count, bars] of [[1, 1], [7, 7], [40, 10]]) {
+    const files = await unzip(timeWorkbook({ ...excelWeek, entries: excelEntries(count) })), cells = cellsOf(files.get("xl/worksheets/sheet1.xml")!);
+    const head = rowWith(cells, "Ticket"), chart = files.get("xl/charts/chart2.xml")!;
+    assert.deepEqual(references(chart), [`Report!$C$${head}`, `Report!$A$${head + 1}:$A$${head + bars}`, `Report!$C$${head + 1}:$C$${head + bars}`]);
+    assert.equal(chart.includes("Hours by ticket (10 largest)"), count > 10);
+    assert.equal(cells.get(`C${head + count + 1}`)!.formula, `SUM(C${head + 1}:C${head + count})`); // the table keeps every ticket
+    // The values saved in the chart are those of its cells, largest first.
+    assert.deepEqual(stored(chart), Array.from({ length: bars }, (_, index) => cells.get(`C${head + 1 + index}`)!.value));
+    assert.deepEqual(stored(chart), stored(chart).sort((a, b) => b - a));
+    // Charts stand to the right of the four table columns, and end above the heading of the next table.
+    const places = [...files.get("xl/drawings/drawing1.xml")!.matchAll(/<xdr:col>(\d+)<[^]*?<xdr:row>(\d+)<[^]*?cy="(\d+)"[^]*?descr="[^"]+"/g)].map(match => match.slice(1, 4).map(Number));
+    const headings = ["Hours per day", "By ticket", "By person"].map(text => rowWith(cells, text) - 1);
+    assert.deepEqual(places.map(([, top]) => top), headings);
+    places.forEach(([column, top, height], index) => assert.ok(column > 3 && top + height / 190_500 < (headings[index + 1] ?? Infinity), `${count} tickets, chart ${index + 1}`));
+  }
+});
+test("the Excel time report has the same totals as the page", async () => {
+  const { timeWorkbook } = await import("../src/features/time/workbook");
+  const { days, now } = excelWeek, running = { ...excelEntries(1)[0], startedAt: new Date(2026, 11, 18, 12, 35, 20).toISOString(), endedAt: null };
+  const entries = [running, ...excelEntries(9).reverse()], perDay = secondsByDay(entries, days, now), total = perDay.reduce((sum, value) => sum + value, 0), most = Math.max(...perDay);
+  const files = await unzip(timeWorkbook({ ...excelWeek, entries })), report = cellsOf(files.get("xl/worksheets/sheet1.xml")!), rows = cellsOf(files.get("xl/worksheets/sheet2.xml")!);
+  const stat = (label: string) => ["B", "C"].map(column => report.get(column + rowWith(report, label))!).map(cell => cell.text ?? cell.value);
+  assert.deepEqual(["Logged this week", "Entries", "Tickets", "Busiest day"].map(stat), [
+    ["by everyone", formatDuration(total)], ["time entries", 10], ["with time logged", 9], [formatDuration(most), days[perDay.indexOf(most)].toLocaleDateString(undefined, { weekday: "long" })],
+  ]);
+  const seconds = (head: string, count: number) => Array.from({ length: count }, (_, index) => Math.round(report.get(`C${rowWith(report, head) + 1 + index}`)!.value! * 3600));
+  assert.deepEqual(seconds("Day", 7), perDay);
+  assert.deepEqual(seconds("Ticket", 9), totalsBy(entries, entry => entry.ticket.id, entry => entry.ticket.title, now).map(group => group.seconds));
+  assert.deepEqual(seconds("Person", 2), totalsBy(entries, entry => entry.user.id, entry => entry.user.id, now).map(group => group.seconds));
+  const totals = [...report.values(), ...rows.values()].filter(cell => cell.formula);
+  assert.deepEqual(totals.map(cell => Math.round(cell.value! * 3600)), Array(4).fill(total)); // three tables and the entries
+  // The filter stops above an empty row, so that sorting the entries leaves their total alone.
+  assert.match(files.get("xl/worksheets/sheet2.xml")!, /<autoFilter ref="A1:H11"\/>/);
+  assert.equal(rows.get("G13")!.formula, "SUM(G2:G11)");
+  // "Just me" names the person, because the reader of the file is someone else, and has no table by person.
+  const mine = await unzip(timeWorkbook({ ...excelWeek, onlyMine: true, entries: entries.filter(entry => entry.mine) })), own = [...cellsOf(mine.get("xl/worksheets/sheet1.xml")!).values()].map(cell => cell.text);
+  assert.ok(own.some(text => text?.endsWith("Asra's time")) && own.includes("by Asra") && !own.includes("By person"));
+  assert.deepEqual([...mine.keys()].filter(name => name.includes("charts/")), ["xl/charts/chart1.xml", "xl/charts/chart2.xml"]);
+});
+test("the Excel sprint report has the page's stats, burndown, velocity and tickets", async () => {
+  const { sprintWorkbook } = await import("../src/features/reports/workbook"), asra = { id: "u1", name: "Asra" };
+  const report = {
+    sprint: { id: "s", name: "Sprint 3", state: "ACTIVE" as const, startDate: "2026-12-14", endDate: "2026-12-18", goal: "Ship the menu" },
+    totals: { total: 4, completed: 1, remaining: 3, carriedOver: 0 },
+    byStatus: [{ name: "To do", done: false, count: 1 }, { name: "Review", done: false, count: 2 }, { name: "Done", done: true, count: 1 }],
+    byAssignee: [{ assignee: asra, total: 3, completed: 1 }, { assignee: null, total: 1, completed: 0 }],
+    burndown: burndown({ startDate: "2026-12-14", endDate: "2026-12-18", total: 4, today: "2026-12-16", completedDays: ["2026-12-15"] }),
+    tickets: Array.from({ length: 4 }, (_, index) => ({ id: `t${index}`, key: `CAF-${index}`, title: `Ticket ${index}`, status: index ? "Review" : "Done", done: !index, priority: "HIGH" as const, assignee: index ? asra : null, completedAt: index ? null : new Date(2026, 11, 15, 23, 30).toISOString() })),
+  };
+  const velocity = [{ id: "a", name: "Sprint 1", completed: 5, carriedOver: 1 }, { id: "b", name: "Sprint 2", completed: 8, carriedOver: 0 }];
+  const files = await unzip(sprintWorkbook({ project: excelWeek.project, report, velocity, today: "2026-12-16" })), cells = cellsOf(files.get("xl/worksheets/sheet1.xml")!);
+  const row = (label: string, below = 0) => ["A", "B", "C", "D"].map(column => cells.get(`${column}${rowWith(cells, label) + below}`)).map(cell => cell?.text ?? cell?.value);
+  assert.equal(cells.get("A1")!.text, "Sprint report: Sprint 3");
+  assert.deepEqual([row("Goal")[1], ...["Committed", "Completed", "Remaining", "Days left"].map(label => row(label)[2])], ["Ship the menu", 4, 1, 3, 3]);
+  // Days that have not come yet have no remaining count, in the table and in the chart.
+  assert.deepEqual(report.burndown.map((_, index) => row("Day", index + 1)), report.burndown.map((point, index) => [46_370 + index, undefined, point.remaining ?? undefined, point.ideal]));
+  const [line, columns, status] = [1, 2, 3].map(number => files.get(`xl/charts/chart${number}.xml`)!), day = rowWith(cells, "Day");
+  assert.deepEqual([stored(line), stored(line, 2)], [[4, 3, 3], [4, 3, 2, 1, 0]]);
+  assert.deepEqual(references(line).filter(reference => reference.includes(":")), ["A", "C", "A", "D"].map(column => `Report!$${column}$${day + 1}:$${column}$${day + 5}`));
+  assert.match(line, /<c:lineChart>[^]*17785F[^]*prstDash[^]*<c:legend>/);
+  assert.deepEqual([stored(columns), cells.get(`C${rowWith(cells, "Average")}`)], [[5, 8], { style: cells.get(`C${rowWith(cells, "Average")}`)!.style, formula: `AVERAGE(C${rowWith(cells, "Sprint") + 1}:C${rowWith(cells, "Sprint") + 2})`, value: 6.5 }]);
+  assert.deepEqual([1, 2, 3].map(below => row("Status", below)), [["Review", undefined, 2, 0.5], ["To do", undefined, 1, 0.25], ["Done", undefined, 1, 0.25]]);
+  assert.match(status, /<c:barDir val="bar"\/>[^]*<c:orientation val="maxMin"\/>/); // the first row is drawn at the top
+  const tickets = cellsOf(files.get("xl/worksheets/sheet2.xml")!), ticket = (number: number) => ["A", "B", "C", "D", "E", "F"].map(column => tickets.get(column + number)!).map(cell => cell.text ?? cell.value);
+  assert.deepEqual([ticket(2), ticket(3)], [["CAF-0", "Ticket 0", "Done", "High", "Unassigned", 46_371], ["CAF-1", "Ticket 1", "Review", "High", "Asra", undefined]]);
+  // Before a first sprint is completed there is no velocity to show.
+  const first = await unzip(sprintWorkbook({ project: excelWeek.project, report, velocity: [], today: "2026-12-16" }));
+  assert.deepEqual([[...first.keys()].filter(name => name.includes("charts/")).length, first.get("xl/worksheets/sheet1.xml")!.includes("Velocity")], [3, false]);
 });

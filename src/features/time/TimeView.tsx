@@ -2,19 +2,21 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock3, Download, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock3, Trash2 } from "lucide-react";
+import ExportMenu from "@/components/ExportMenu";
 import { Button, SkeletonList } from "@/components/Primitives";
 import type { WorkspaceSummary } from "@/lib/chat-types";
 import type { ProjectSummary, TicketSummary } from "@/lib/ticket-types";
 import { TIMER_CHANGED, type TimeEntry } from "@/lib/time-types";
 import { messageOf, request } from "@/lib/client-http";
-import { downloadCsv, fileSafe } from "../reports/download";
+import { downloadCsv, downloadXlsx, fileSafe } from "../reports/download";
 import { percent } from "../reports/calc";
 import { syncUrl } from "../tickets/ui";
 import { addDays, entrySeconds, formatDuration, hours, secondsByDay, startOfWeek, totalsBy, weekDays } from "./calc";
 import ManualEntry from "./ManualEntry";
 import TimerCard from "./TimerCard";
 import WeekChart from "./WeekChart";
+import { timeWorkbook } from "./workbook";
 import report from "../tickets/Tracker.module.css";
 import styles from "./Time.module.css";
 
@@ -113,7 +115,9 @@ function ProjectTime({ project }: { project: ProjectSummary }) {
     if (!window.confirm(`Delete ${formatDuration(entrySeconds(entry, now))} logged on ${entry.ticket.key}?`)) return;
     try { await request(`/api/time-entries/${entry.id}`, { method: "DELETE" }); reload(); } catch (error) { setError(messageOf(error)); }
   }
-  const exportCsv = () => downloadCsv(`synk-time-${fileSafe(project.key)}-${days[0].toLocaleDateString("en-CA")}.csv`, [
+  const fileName = `synk-time-${fileSafe(project.key)}-${days[0].toLocaleDateString("en-CA")}`;
+  const exportExcel = () => downloadXlsx(`${fileName}.xlsx`, timeWorkbook({ project, days, entries: shown, onlyMine, now }));
+  const exportCsv = () => downloadCsv(`${fileName}.csv`, [
     ["Date", "Person", "Ticket", "Title", "Start", "End", "Hours", "Note"],
     ...[...shown].reverse().map(entry => [
       new Date(entry.startedAt).toLocaleDateString("en-CA"), entry.user.name ?? "Member", entry.ticket.key, entry.ticket.title,
@@ -135,7 +139,7 @@ function ProjectTime({ project }: { project: ProjectSummary }) {
       <div className={styles.scope} role="radiogroup" aria-label="Whose time">
         {([false, true] as const).map(mine => <button key={String(mine)} type="button" role="radio" aria-checked={onlyMine === mine} onClick={() => setOnlyMine(mine)}>{mine ? "Just me" : "Everyone"}</button>)}
       </div>
-      <Button className={report.pushRight} onClick={exportCsv} disabled={!shown.length}><Download size={15} /> Export CSV</Button>
+      <ExportMenu disabled={!shown.length} onExcel={exportExcel} onCsv={exportCsv} onError={setError} />
     </div>
     {error && <p role="alert" className={report.error}>{error} <button type="button" onClick={reload}>Retry</button></p>}
     {!entries && !error && <SkeletonList label="Loading time…" />}

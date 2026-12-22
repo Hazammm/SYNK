@@ -9,6 +9,12 @@ import { messageOf, request } from "@/lib/client-http";
 import { entrySeconds, formatClock, formatDuration } from "./calc";
 import styles from "./Time.module.css";
 
+const AWAY_HINT = {
+  ALERT: "If you close Synk for 10 minutes, workspace admins are told this timer is still running.",
+  PAUSE: "If you close Synk for 10 minutes, this timer pauses at the moment you left and workspace admins are told.",
+  OFF: "Closing Synk does not stop the timer.",
+} as const;
+
 // The person's running timer, or a picker to start one on a ticket in the selected project.
 export default function TimerCard({ active, tickets, canLog, onChanged }: { active: TimeEntry | null; tickets: TicketSummary[] | null; canLog: boolean; onChanged: () => void }) {
   const [ticketId, setTicketId] = useState("");
@@ -43,6 +49,7 @@ export default function TimerCard({ active, tickets, canLog, onChanged }: { acti
         <small>Started {new Date(active.startedAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</small></div>
       <output className={styles.clock} aria-label="Elapsed time">{formatClock(entrySeconds(active, now))}</output>
       <Button variant="primary" disabled={busy} onClick={stop}><Square size={14} /> Stop</Button>
+      {active.timerAway && <p className={styles.awayHint}>{AWAY_HINT[active.timerAway]}</p>}
     </> : <>
       <div className={styles.timerText}><span className={styles.eyebrow}>NO TIMER RUNNING</span><strong>Start a timer on a ticket</strong></div>
       {canLog ? <>

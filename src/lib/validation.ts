@@ -216,12 +216,15 @@ export const projectSchema = z.object({
 }).strict();
 export const projectAccessSchema = z.object({ userId: idSchema, level: projectLevelSchema.nullable() }).strict();
 const columnInput = { name: z.string().trim().min(1, "Name every column.").max(40), isDone: z.boolean().default(false) };
+export const cardOrderSchema = z.enum(["MANUAL", "PRIORITY"]);
 export const boardSchema = z.object({
   name: z.string().trim().min(1, "Name the board.").max(60),
+  cardOrder: cardOrderSchema.optional(),
   columns: z.array(z.object(columnInput).strict()).min(1, "Keep at least one column.").max(12).optional(),
 }).strict();
 export const boardUpdateSchema = z.object({
   name: z.string().trim().min(1, "Name the board.").max(60).optional(),
+  cardOrder: cardOrderSchema.optional(),
   columns: z.array(z.object({ id: idSchema.optional(), ...columnInput }).strict()).min(1, "Keep at least one column.").max(12).optional(),
 }).strict();
 const sprintFields = {
@@ -301,7 +304,7 @@ export const profileUpdateSchema = z.object({
   setupDone: z.literal(true).optional(),
   notifications: z.object({
     assigned: z.boolean().optional(), comments: z.boolean().optional(), mentions: z.boolean().optional(), replies: z.boolean().optional(), reactions: z.boolean().optional(),
-    missedEmail: z.boolean().optional(),
+    dueDates: z.boolean().optional(), missedEmail: z.boolean().optional(),
   }).strict().optional(),
   // Words that alert you when posted in your channels; normalised and capped at 10 by the service.
   alertKeywords: z.array(z.string().max(40, "Keywords can be up to 40 characters.")).max(20).optional(),

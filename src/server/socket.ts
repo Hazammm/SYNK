@@ -25,6 +25,7 @@ type PresenceRecord = {
   lastSeen: number;
 };
 const presenceTracker = new Map<string, PresenceRecord>();
+const startedAt = Date.now();
 
 async function identity(request: IncomingMessage) {
   // Deliberately accept only the NextAuth cookie, never a client-supplied user ID.
@@ -309,6 +310,7 @@ export function attachRealtime(http: HttpServer) {
       const p = presenceTracker.get(userId);
       if (p) {
         p.socketIds.delete(socket.id);
+        p.lastSeen = Date.now();
         if (p.socketIds.size === 0) {
           if (workspaceId) {
             io.to(`workspace:${workspaceId}`).emit("presence:update", { userId, workspaceId, online: false });
@@ -406,6 +408,12 @@ export function attachRealtime(http: HttpServer) {
 
     onlineUserIds() {
       return new Set([...presenceTracker].filter(([, record]) => record.socketIds.size > 0).map(([userId]) => userId));
+    },
+
+    offlineSince(userId) {
+      const record = presenceTracker.get(userId);
+      if (!record) return startedAt;
+      return record.socketIds.size ? null : record.lastSeen;
     },
 
     async notifyUser(userId, announcement) {

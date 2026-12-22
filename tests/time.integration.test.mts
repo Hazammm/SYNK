@@ -7,6 +7,7 @@ nextEnv.loadEnvConfig(process.cwd(), true);
 if (!process.env.TEST_DATABASE_URL) throw new Error("Set TEST_DATABASE_URL to a migrated, disposable PostgreSQL database.");
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL;
 const { db } = await import("../src/lib/db");
+const { updateWorkspaceSettings } = await import("../src/features/workspaces/admin");
 const { createWorkspace, addMember } = await import("../src/features/workspaces/service");
 const { createProject, getProject, setProjectAccess } = await import("../src/features/projects/service");
 const { createTicket, deleteTicket } = await import("../src/features/tickets/service");
@@ -44,6 +45,15 @@ after(async () => {
   await db.workspace.deleteMany({ where: { id: { in: workspaces } } });
   await db.user.deleteMany({ where: { id: { in: users } } });
   await db.$disconnect();
+});
+
+test("the running timer carries the workspace's rule for people who leave Synk open", async () => {
+  await startTimer(writer, { ticketId: ticketA }, at("2026-11-10T09:00:00.000Z"));
+  assert.equal((await getActiveTimer(writer))?.timerAway, "ALERT");
+  await updateWorkspaceSettings(admin, workspaceId, { timerAway: "PAUSE" });
+  assert.equal((await getActiveTimer(writer))?.timerAway, "PAUSE");
+  await updateWorkspaceSettings(admin, workspaceId, { timerAway: "ALERT" });
+  await stopTimer(writer, at("2026-11-10T09:30:00.000Z"));
 });
 
 test("timers: starting one stops the running one, and stopping records the time", async () => {

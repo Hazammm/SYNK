@@ -10,6 +10,7 @@ import { applyTheme, THEMES, useTheme } from "@/lib/theme";
 import { messageOf, request } from "@/lib/client-http";
 import WorkspaceMembers from "@/features/workspaces/WorkspaceMembers";
 import WorkspaceAdmin from "@/features/workspaces/WorkspaceAdmin";
+import { DueCalendarSetting } from "./DueCalendar";
 import { CalendarStatus, DesktopNotifications, PauseSettings, PushNotifications, ProfileDetails, Section, StatusSettings, TwoFactor, useSaving } from "./PersonalSettings";
 import { SETTINGS_SECTIONS, type Account, type NotificationPreferences, type SettingsSection } from "@/lib/account-types";
 import styles from "./Settings.module.css";
@@ -80,7 +81,7 @@ export default function SettingsView({ initialSection, initialAccount, workspace
         {account && <>
           {section === "profile" && <ProfileDetails account={account} onSaved={reload} />}
           {section === "status" && <><StatusSettings account={account} onSaved={reload} /><CalendarStatus /></>}
-          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><QuietHours account={account} onSaved={reload} /><DesktopNotifications /><PushNotifications /></>}
+          {section === "notifications" && <><Notifications account={account} onSaved={reload} /><DueCalendarSetting /><KeywordAlerts account={account} onSaved={reload} /><PauseSettings account={account} onSaved={reload} /><QuietHours account={account} onSaved={reload} /><DesktopNotifications /><PushNotifications /></>}
           {section === "appearance" && <><Appearance /><Language /></>}
           {section === "security" && <><Security account={account} onChanged={reload} /><TwoFactor account={account} onChanged={reload} /></>}
           {section === "workspaces" && <Workspaces account={account} onChanged={reload} />}
@@ -100,7 +101,8 @@ const NOTIFICATION_OPTIONS: { key: keyof NotificationPreferences; label: string;
   { key: "mentions", label: "Mentions and direct messages", description: "When someone @mentions you in chat or on a ticket, or sends you a direct message." },
   { key: "replies", label: "Thread replies", description: "When someone replies to a thread you started or replied in." },
   { key: "reactions", label: "Reactions", description: "When someone reacts to your message." },
-  { key: "missedEmail", label: "Email me what I missed", description: "Mentions and direct messages still unread after 10 minutes are sent to your email address, once." },
+  { key: "dueDates", label: "Due date reminders", description: "14, 10 and 7 days before one of your tickets is due, then every morning of the last week, and once if it goes overdue." },
+  { key: "missedEmail", label: "Email me what I missed", description: "Mentions, direct messages and due date reminders still unread after 10 minutes are sent to your email address, once." },
 ];
 
 function Notifications({ account, onSaved }: { account: Account; onSaved: () => void }) {
