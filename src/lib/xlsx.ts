@@ -4,9 +4,9 @@
 export type Value = string | number | null;
 export type Style = "title" | "subtitle" | "heading" | "head" | "headRight" | "label" | "text" | "muted" | "stat" | "date" | "time" | "count" | "decimal" | "hours" | "percent";
 export type Column = { head: string; style?: Style; total?: "SUM" | "AVERAGE" };
-// `series` holds the numbers of the charted columns. The first column of the table has the labels. A chart is described to
-// screen readers by its title, labels and values.
-export type Chart = { kind: "column" | "bar"; title: string; series: number[] };
+// `series` holds column numbers: the main series and, on a line chart, the one it is compared with. The first column has
+// the labels. Without `alt`, a chart is described to screen readers by its title, labels and values.
+export type Chart = { kind: "column" | "bar" | "line"; title: string; series: number[]; alt?: string };
 export type Table = { heading?: string; columns: Column[]; rows: Value[][]; chart?: Chart };
 // A sheet with a title is a report. One without is plain data, with a frozen header row and a filter.
 // Names are fixed words, so formulas can use them without quotes.
@@ -16,7 +16,7 @@ const MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const DRAWING = "http://schemas.openxmlformats.org/drawingml/2006";
 const OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const PACKAGE = "http://schemas.openxmlformats.org/package/2006";
-const INK = "19201D", MUTED = "5D6662", GREEN = "17785F", RULE = "E3E7E4";
+const INK = "19201D", MUTED = "5D6662", GREEN = "17785F", GREY = "878F8B", RULE = "E3E7E4";
 
 // Characters that XML forbids, such as control codes and halves of an emoji, would make Excel refuse the file.
 export const escapeXml = (text: string) => text.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "")
@@ -98,7 +98,7 @@ ${list("cellXfs", styles.map(({ font = 0, fill = 0, border = 0, right, typed, wr
 /* Charts */
 
 const fill = (color: string) => `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`;
-const line = (color: string) => `<a:ln w="9525" cap="rnd">${fill(color)}<a:round/></a:ln>`;
+const line = (color: string, width = 9525, dash = "") => `<a:ln w="${width}" cap="rnd">${fill(color)}${dash}<a:round/></a:ln>`;
 const NO_LINE = "<a:ln><a:noFill/></a:ln>";
 const font = (size: number, color: string, bold = 0) => `sz="${size}" b="${bold}">${fill(color)}<a:latin typeface="Calibri"/>`;
 const textStyle = (color: string) => `<c:txPr><a:bodyPr/><a:p><a:pPr><a:defRPr ${font(900, color)}</a:defRPr></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>`;
@@ -108,24 +108,30 @@ function chartXml(sheet: string, { columns, rows }: Table, { kind, title, series
   const range = (column: number) => `${sheet}!$${letter(column)}$${first}:$${letter(column)}$${first + rows.length - 1}`;
   const cache = (values: Value[]) => `<c:ptCount val="${values.length}"/>${values.map((value, index) => value === null ? "" : `<c:pt idx="${index}"><c:v>${escapeXml(String(value))}</c:v></c:pt>`).join("")}`;
   const texts = (reference: string, values: Value[]) => `<c:strRef><c:f>${reference}</c:f><c:strCache>${cache(values)}</c:strCache></c:strRef>`;
-  const numbers = (column: number) => `<c:numRef><c:f>${range(column)}</c:f><c:numCache><c:formatCode>General</c:formatCode>${cache(rows.map(row => row[column]))}</c:numCache></c:numRef>`;
+  const numbers = (column: number, format: string) => `<c:numRef><c:f>${range(column)}</c:f><c:numCache><c:formatCode>${format}</c:formatCode>${cache(rows.map(row => row[column]))}</c:numCache></c:numRef>`;
   const { format } = STYLES[columns[series[0]].style ?? "text"], plotted = rows.flatMap(row => series.map(column => Number(row[column])));
-  const bar = kind === "bar";
-  // The empty sections of the number format hide the label of a bar that has no length.
-  const look = `<c:spPr>${fill(GREEN)}</c:spPr><c:invertIfNegative val="0"/><c:dLbls><c:numFmt formatCode="${format};;;" sourceLinked="0"/><c:spPr><a:noFill/>${NO_LINE}</c:spPr>${textStyle(INK)}<c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`;
-  const data = series.map((column, index) => `<c:ser><c:idx val="${index}"/><c:order val="${index}"/><c:tx>${texts(`${sheet}!$${letter(column)}$${first - 1}`, [columns[column].head])}</c:tx>${look}
-<c:cat>${texts(range(0), rows.map(row => row[0]))}</c:cat><c:val>${numbers(column)}</c:val></c:ser>`).join("");
+  // Past a month of days, the dots on a line would run into each other.
+  const bar = kind === "bar", dots = rows.filter(row => row[series[0]] !== null).length <= 31;
+  const look = (index: number) => kind !== "line"
+    // The empty sections of the number format hide the label of a bar that has no length.
+    ? `<c:spPr>${fill(GREEN)}</c:spPr><c:invertIfNegative val="0"/><c:dLbls><c:numFmt formatCode="${format};;;" sourceLinked="0"/><c:spPr><a:noFill/>${NO_LINE}</c:spPr>${textStyle(INK)}<c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>`
+    : index ? `<c:spPr>${line(GREY, 19_050, '<a:prstDash val="dash"/>')}</c:spPr><c:marker><c:symbol val="none"/></c:marker>`
+      : `<c:spPr>${line(GREEN, 28_575)}</c:spPr><c:marker>${dots ? `<c:symbol val="circle"/><c:size val="6"/><c:spPr>${fill(GREEN)}${line("FFFFFF")}</c:spPr>` : '<c:symbol val="none"/>'}</c:marker>`;
+  const data = series.map((column, index) => `<c:ser><c:idx val="${index}"/><c:order val="${index}"/><c:tx>${texts(`${sheet}!$${letter(column)}$${first - 1}`, [columns[column].head])}</c:tx>${look(index)}
+<c:cat>${typeof rows[0][0] === "number" ? numbers(0, "d mmm") : texts(range(0), rows.map(row => row[0]))}</c:cat><c:val>${numbers(column, "General")}</c:val>${kind === "line" ? '<c:smooth val="0"/>' : ""}</c:ser>`).join("");
   // Fewer bars get wider gaps, so a single bar does not fill the chart.
   const gap = Math.round(Math.min(500, Math.max(60, 700 / rows.length - 40)));
   const axis = (id: number, position: string, scaling: string, gridlines: string, format: string, border: string) => `<c:axId val="${id}"/><c:scaling>${scaling}</c:scaling><c:delete val="0"/><c:axPos val="${position}"/>${gridlines}<c:numFmt formatCode="${format}" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:spPr>${border}</c:spPr><c:crossAx val="${3 - id}"/>`;
   return `<c:chartSpace xmlns:c="${DRAWING}/chart" xmlns:a="${DRAWING}/main"><c:roundedCorners val="0"/><c:chart>
 <c:title><c:tx><c:rich><a:bodyPr/><a:p><a:pPr><a:defRPr ${font(1200, INK, 1)}</a:defRPr></a:pPr><a:r><a:rPr lang="en-US" ${font(1200, INK, 1)}</a:rPr><a:t>${escapeXml(title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/>
-<c:plotArea><c:layout/><c:barChart><c:barDir val="${bar ? "bar" : "col"}"/><c:grouping val="clustered"/><c:varyColors val="0"/>${data}<c:gapWidth val="${gap}"/><c:axId val="1"/><c:axId val="2"/></c:barChart>
-<c:catAx>${axis(1, bar ? "l" : "b", `<c:orientation val="${bar ? "maxMin" : "minMax"}"/>`, "", "General", line("C7CEC9"))}<c:crosses val="autoZero"/><c:auto val="0"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:tickLblSkip val="1"/><c:noMultiLvlLbl val="0"/></c:catAx>
+<c:plotArea><c:layout/>${kind === "line"
+    ? `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${data}<c:marker val="1"/><c:axId val="1"/><c:axId val="2"/></c:lineChart>`
+    : `<c:barChart><c:barDir val="${bar ? "bar" : "col"}"/><c:grouping val="clustered"/><c:varyColors val="0"/>${data}<c:gapWidth val="${gap}"/><c:axId val="1"/><c:axId val="2"/></c:barChart>`}
+<c:catAx>${axis(1, bar ? "l" : "b", `<c:orientation val="${bar ? "maxMin" : "minMax"}"/>`, "", "d mmm", line("C7CEC9"))}<c:crosses val="autoZero"/><c:auto val="0"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:tickLblSkip val="${kind === "line" ? Math.ceil(rows.length / 7) : 1}"/><c:noMultiLvlLbl val="0"/></c:catAx>
 <c:valAx>${axis(2, bar ? "b" : "l", '<c:orientation val="minMax"/><c:min val="0"/>', `<c:majorGridlines><c:spPr>${line(RULE)}</c:spPr></c:majorGridlines>`, "General", NO_LINE)}<c:crosses val="${bar ? "max" : "autoZero"}"/><c:crossBetween val="between"/>${
     // A short axis of whole tickets would otherwise be marked at every half.
     format === "0" && Math.max(...plotted) <= 5 ? '<c:majorUnit val="1"/>' : ""}</c:valAx></c:plotArea>
-<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>
+${series.length > 1 ? '<c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend>' : ""}<c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart>
 <c:spPr>${fill("FFFFFF")}${line(RULE)}</c:spPr>${textStyle(MUTED)}</c:chartSpace>`;
 }
 
@@ -181,7 +187,7 @@ function sheetXml({ name, widths, title, subtitle, tables }: Sheet, position: nu
 
     if (chart) {
       const chartTitle = charted.length < rows.length ? `${chart.title} (${MOST_BARS} largest)` : chart.title;
-      const alt = `${chartTitle}: ${charted.map(values => `${values[0]} ${Math.round(Number(values[chart.series[0]]) * 100) / 100}`).join(", ")}.`;
+      const alt = chart.alt ?? `${chartTitle}: ${charted.map(values => `${values[0]} ${Math.round(Number(values[chart.series[0]]) * 100) / 100}`).join(", ")}.`;
       charts.push({
         xml: chartXml(name, { ...table, rows: charted }, { ...chart, title: chartTitle }, first),
         // A fixed size, level with the text of the heading. Rows are never lower than 15 points, so it ends above the next table.
