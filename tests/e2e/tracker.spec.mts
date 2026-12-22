@@ -109,9 +109,14 @@ test("issue tracking: project, ticket lifecycle, delete, sprint, report export a
   await expect(page.getByText("100% of the sprint")).toBeVisible();
   await expect(page.getByRole("img", { name: /Burndown chart: 0 of 1 tickets remaining/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /BQ-1 Ship the report Done/ })).toBeVisible();
-  const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export CSV" }).click();
-  const download = await downloading;
+  const exportAs = async (kind: string) => {
+    const downloading = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("menuitem", { name: kind }).click();
+    return downloading;
+  };
+  expect((await exportAs("Excel report")).suggestedFilename()).toBe("synk-bq-sprint-a.xlsx");
+  const download = await exportAs("CSV");
   expect(download.suggestedFilename()).toBe("synk-bq-sprint-a.csv");
   const csv = await readFile(await download.path(), "utf8");
   expect(csv).toContain('"Key","Title","Status","Priority","Assignee","Completed"');

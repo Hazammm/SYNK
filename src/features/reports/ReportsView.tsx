@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { BarChart3, Download } from "lucide-react";
-import { Badge, Button, SkeletonList } from "@/components/Primitives";
+import { BarChart3 } from "lucide-react";
+import ExportMenu from "@/components/ExportMenu";
+import { Badge, SkeletonList } from "@/components/Primitives";
 import type { ProjectDetail } from "@/lib/ticket-types";
 import type { BurndownPoint, ProjectReport, SprintReport, VelocityEntry } from "@/lib/report-types";
 import { messageOf, request } from "@/lib/client-http";
 import { formatDate, formatDateTime, localToday, priorityOf, syncUrl, trackerHref } from "../tickets/ui";
 import { percent } from "./calc";
-import { downloadCsv, fileSafe } from "./download";
+import { downloadCsv, downloadXlsx, fileSafe } from "./download";
+import { sprintWorkbook } from "./workbook";
 import styles from "../tickets/Tracker.module.css";
 
 const STATE_LABEL = { ACTIVE: "Active", PLANNED: "Planned", COMPLETED: "Completed" };
@@ -41,7 +43,9 @@ export default function ReportsView({ project, initialSprintId }: { project: Pro
     <p>Create a sprint and add tickets to it. Its burndown and progress appear here as work gets done.</p>
     <Link href={sprintsHref}>Go to sprints</Link></div>;
 
-  const exportCsv = () => downloadCsv(`synk-${fileSafe(project.key)}-${fileSafe(report.sprint.name)}.csv`, [
+  const fileName = `synk-${fileSafe(project.key)}-${fileSafe(report.sprint.name)}`;
+  const exportExcel = () => downloadXlsx(`${fileName}.xlsx`, sprintWorkbook({ project, report, velocity: data.velocity, today: localToday() }));
+  const exportCsv = () => downloadCsv(`${fileName}.csv`, [
     ["Key", "Title", "Status", "Priority", "Assignee", "Completed"],
     ...report.tickets.map(ticket => [ticket.key, ticket.title, ticket.status, priorityOf(ticket.priority).label, ticket.assignee?.name ?? "Unassigned", ticket.completedAt?.slice(0, 10) ?? ""]),
   ]);
@@ -52,7 +56,7 @@ export default function ReportsView({ project, initialSprintId }: { project: Pro
         {data.sprints.map(sprint => <option key={sprint.id} value={sprint.id}>{sprint.name} ({STATE_LABEL[sprint.state].toLowerCase()})</option>)}
       </select></label>
       <span className={styles.summary}><Badge tone={report.sprint.state === "ACTIVE" ? "action" : report.sprint.state === "COMPLETED" ? "done" : "neutral"}>{STATE_LABEL[report.sprint.state]}</Badge> {formatDate(report.sprint.startDate)} – {formatDate(report.sprint.endDate)}</span>
-      <Button className={styles.pushRight} onClick={exportCsv} disabled={!report.tickets.length}><Download size={15} /> Export CSV</Button>
+      <ExportMenu disabled={!report.tickets.length} onExcel={exportExcel} onCsv={exportCsv} onError={setError} />
     </div>
     <div className={styles.report}>
       {report.sprint.goal && <p className={styles.goal}><strong>Sprint goal:</strong> {report.sprint.goal}</p>}
