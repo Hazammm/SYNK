@@ -22,7 +22,7 @@ const { processDueJobs } = await import("../src/features/schedule/tick");
 const { emailMissedAlerts } = await import("../src/features/notifications/service");
 const { setRealtime } = await import("../src/lib/realtime");
 
-// Every clock here is in 2021: the test files share one database, and nothing another file stores is due then.
+// Every clock here is in 2021: the test files share one database, and nothing another file stores is due that year.
 const DAY = 86_400_000;
 const at = (iso: string) => new Date(iso);
 // asra is in Karachi (UTC+5), bilal in Los Angeles with read-only access, hana in Auckland.
