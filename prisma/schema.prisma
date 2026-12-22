@@ -60,6 +60,11 @@ model User {
   // Sets "In a meeting" from Google Calendar while an event is on; checked about once a minute.
   calendarStatus           Boolean              @default(false)
   calendarCheckedAt        DateTime?
+  // The Google calendar Synk made for this person's due dates; null while that sync is off.
+  dueCalendarId            String?
+  dueCalendarSyncedAt      DateTime?
+  // When the person answered "Put your due dates in Google Calendar?", so they are asked only once.
+  dueCalendarAskedAt       DateTime?
   // Notifications are paused (snoozed, focus mode) until this time.
   notificationsPausedUntil DateTime?
   // Daily quiet hours in the person's time zone, as minutes after midnight. Both null when off.
@@ -98,6 +103,7 @@ model User {
   createdDocs              Doc[]                @relation("DocCreator")
   editedDocs               Doc[]                @relation("DocEditor")
   timeEntries              TimeEntry[]
+  dueDateEvents            DueDateEvent[]
   repositories             Repository[]
   savedMessages            SavedMessage[]
   drafts                   Draft[]
@@ -1064,4 +1070,18 @@ model WorkflowRule {
   createdBy       User           @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
   @@index([channelId])
+}
+
+// A ticket on someone's Google due date calendar. There is no relation to Ticket on purpose: the row has to
+// outlive a deleted ticket, so its event can still be removed from Google.
+model DueDateEvent {
+  userId   String
+  ticketId String
+  // Chosen by Synk before the first attempt, so a retry updates the same event instead of adding another.
+  eventId  String @unique
+  // What Google was last sent (title and date); empty until the first event is saved.
+  sent     String @default("")
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, ticketId])
 }
