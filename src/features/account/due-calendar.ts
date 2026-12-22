@@ -190,3 +190,20 @@ async function syncPerson(person: Person, now: Date) {
     return false;
   }
 }
+
+// Run by the scheduler, for up to 25 people whose calendar was not checked in the last minute.
+export async function syncDueCalendars(now = new Date()) {
+  if (!googleDriveConfigured()) return { synced: 0 };
+  const due = await db.user.findMany({
+    where: { dueCalendarId: { not: null }, OR: [{ dueCalendarSyncedAt: null }, { dueCalendarSyncedAt: { lt: new Date(now.getTime() - 60_000) } }] },
+    orderBy: { dueCalendarSyncedAt: { sort: "asc", nulls: "first" } }, take: 25,
+    select: { id: true, dueCalendarId: true, dueCalendarSyncedAt: true, timezone: true },
+  });
+  // Side by side, so a slow one neither holds up the rest nor outlasts the minute it is claimed for.
+  const results = await Promise.all(due.map(async person => {
+    // Claimed by comparing, so two runs that overlap never sync the same person at once.
+    const { count } = await db.user.updateMany({ where: { id: person.id, dueCalendarId: person.dueCalendarId, dueCalendarSyncedAt: person.dueCalendarSyncedAt }, data: { dueCalendarSyncedAt: now } });
+    return count > 0 && await syncPerson(person, now);
+  }));
+  return { synced: results.filter(Boolean).length };
+}
