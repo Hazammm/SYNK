@@ -494,10 +494,17 @@ model ProjectAccess {
   @@index([userId])
 }
 
+// How the cards in a column are ordered: as people drag them, or High to Low with the nearest due date first.
+enum CardOrder {
+  MANUAL
+  PRIORITY
+}
+
 model Board {
   id        String        @id @default(cuid())
   projectId String
   name      String
+  cardOrder CardOrder     @default(MANUAL)
   createdAt DateTime      @default(now())
   project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   columns   BoardColumn[]
