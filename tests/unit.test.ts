@@ -1063,3 +1063,79 @@ test("Excel dates and times are real numbers on the reader's own clock", async (
   assert.deepEqual(row(3), [46_373, 1350, 1485, 2.25]); // past midnight, the end is on the next day
   assert.deepEqual([row(4), rows.get("H4")!.text], [[46_374, 755, undefined, 1.5], "running, counted up to 14:05 · Menu"]);
 });
+
+const rowWith = (cells: Map<string, SheetCell>, text: string) => Number([...cells].find(([, cell]) => cell.text === text)![0].slice(1));
+const references = (chart: string) => [...chart.matchAll(/<c:f>(.*?)<\/c:f>/g)].map(match => match[1]);
+const stored = (chart: string, series = 1) => [...chart.split("<c:val>")[series].split("</c:val>")[0].matchAll(/<c:v>(.*?)<\/c:v>/g)].map(match => Number(match[1]));
+
+test("Excel charts follow their table whatever its length, and never cover the next one", async () => {
+  const { timeWorkbook } = await import("../src/features/time/workbook");
+  for (const [count, bars] of [[1, 1], [7, 7], [40, 10]]) {
+    const files = await unzip(timeWorkbook({ ...excelWeek, entries: excelEntries(count) })), cells = cellsOf(files.get("xl/worksheets/sheet1.xml")!);
+    const head = rowWith(cells, "Ticket"), chart = files.get("xl/charts/chart2.xml")!;
+    assert.deepEqual(references(chart), [`Report!$C$${head}`, `Report!$A$${head + 1}:$A$${head + bars}`, `Report!$C$${head + 1}:$C$${head + bars}`]);
+    assert.equal(chart.includes("Hours by ticket (10 largest)"), count > 10);
+    assert.equal(cells.get(`C${head + count + 1}`)!.formula, `SUM(C${head + 1}:C${head + count})`); // the table keeps every ticket
+    // The values saved in the chart are those of its cells, largest first.
+    assert.deepEqual(stored(chart), Array.from({ length: bars }, (_, index) => cells.get(`C${head + 1 + index}`)!.value));
+    assert.deepEqual(stored(chart), stored(chart).sort((a, b) => b - a));
+    // Charts stand to the right of the four table columns, and end above the heading of the next table.
+    const places = [...files.get("xl/drawings/drawing1.xml")!.matchAll(/<xdr:col>(\d+)<[^]*?<xdr:row>(\d+)<[^]*?cy="(\d+)"[^]*?descr="[^"]+"/g)].map(match => match.slice(1, 4).map(Number));
+    const headings = ["Hours per day", "By ticket", "By person"].map(text => rowWith(cells, text) - 1);
+    assert.deepEqual(places.map(([, top]) => top), headings);
+    places.forEach(([column, top, height], index) => assert.ok(column > 3 && top + height / 190_500 < (headings[index + 1] ?? Infinity), `${count} tickets, chart ${index + 1}`));
+  }
+});
+test("the Excel time report has the same totals as the page", async () => {
+  const { timeWorkbook } = await import("../src/features/time/workbook");
+  const { days, now } = excelWeek, running = { ...excelEntries(1)[0], startedAt: new Date(2026, 11, 18, 12, 35, 20).toISOString(), endedAt: null };
+  const entries = [running, ...excelEntries(9).reverse()], perDay = secondsByDay(entries, days, now), total = perDay.reduce((sum, value) => sum + value, 0), most = Math.max(...perDay);
+  const files = await unzip(timeWorkbook({ ...excelWeek, entries })), report = cellsOf(files.get("xl/worksheets/sheet1.xml")!), rows = cellsOf(files.get("xl/worksheets/sheet2.xml")!);
+  const stat = (label: string) => ["B", "C"].map(column => report.get(column + rowWith(report, label))!).map(cell => cell.text ?? cell.value);
+  assert.deepEqual(["Logged this week", "Entries", "Tickets", "Busiest day"].map(stat), [
+    ["by everyone", formatDuration(total)], ["time entries", 10], ["with time logged", 9], [formatDuration(most), days[perDay.indexOf(most)].toLocaleDateString(undefined, { weekday: "long" })],
+  ]);
+  const seconds = (head: string, count: number) => Array.from({ length: count }, (_, index) => Math.round(report.get(`C${rowWith(report, head) + 1 + index}`)!.value! * 3600));
+  assert.deepEqual(seconds("Day", 7), perDay);
+  assert.deepEqual(seconds("Ticket", 9), totalsBy(entries, entry => entry.ticket.id, entry => entry.ticket.title, now).map(group => group.seconds));
+  assert.deepEqual(seconds("Person", 2), totalsBy(entries, entry => entry.user.id, entry => entry.user.id, now).map(group => group.seconds));
+  const totals = [...report.values(), ...rows.values()].filter(cell => cell.formula);
+  assert.deepEqual(totals.map(cell => Math.round(cell.value! * 3600)), Array(4).fill(total)); // three tables and the entries
+  // The filter stops above an empty row, so that sorting the entries leaves their total alone.
+  assert.match(files.get("xl/worksheets/sheet2.xml")!, /<autoFilter ref="A1:H11"\/>/);
+  assert.equal(rows.get("G13")!.formula, "SUM(G2:G11)");
+  // "Just me" names the person, because the reader of the file is someone else, and has no table by person.
+  const mine = await unzip(timeWorkbook({ ...excelWeek, onlyMine: true, entries: entries.filter(entry => entry.mine) })), own = [...cellsOf(mine.get("xl/worksheets/sheet1.xml")!).values()].map(cell => cell.text);
+  assert.ok(own.some(text => text?.endsWith("Asra's time")) && own.includes("by Asra") && !own.includes("By person"));
+  assert.deepEqual([...mine.keys()].filter(name => name.includes("charts/")), ["xl/charts/chart1.xml", "xl/charts/chart2.xml"]);
+});
+test("the Excel sprint report has the page's stats, burndown, velocity and tickets", async () => {
+  const { sprintWorkbook } = await import("../src/features/reports/workbook"), asra = { id: "u1", name: "Asra" };
+  const report = {
+    sprint: { id: "s", name: "Sprint 3", state: "ACTIVE" as const, startDate: "2026-12-14", endDate: "2026-12-18", goal: "Ship the menu" },
+    totals: { total: 4, completed: 1, remaining: 3, carriedOver: 0 },
+    byStatus: [{ name: "To do", done: false, count: 1 }, { name: "Review", done: false, count: 2 }, { name: "Done", done: true, count: 1 }],
+    byAssignee: [{ assignee: asra, total: 3, completed: 1 }, { assignee: null, total: 1, completed: 0 }],
+    burndown: burndown({ startDate: "2026-12-14", endDate: "2026-12-18", total: 4, today: "2026-12-16", completedDays: ["2026-12-15"] }),
+    tickets: Array.from({ length: 4 }, (_, index) => ({ id: `t${index}`, key: `CAF-${index}`, title: `Ticket ${index}`, status: index ? "Review" : "Done", done: !index, priority: "HIGH" as const, assignee: index ? asra : null, completedAt: index ? null : new Date(2026, 11, 15, 23, 30).toISOString() })),
+  };
+  const velocity = [{ id: "a", name: "Sprint 1", completed: 5, carriedOver: 1 }, { id: "b", name: "Sprint 2", completed: 8, carriedOver: 0 }];
+  const files = await unzip(sprintWorkbook({ project: excelWeek.project, report, velocity, today: "2026-12-16" })), cells = cellsOf(files.get("xl/worksheets/sheet1.xml")!);
+  const row = (label: string, below = 0) => ["A", "B", "C", "D"].map(column => cells.get(`${column}${rowWith(cells, label) + below}`)).map(cell => cell?.text ?? cell?.value);
+  assert.equal(cells.get("A1")!.text, "Sprint report: Sprint 3");
+  assert.deepEqual([row("Goal")[1], ...["Committed", "Completed", "Remaining", "Days left"].map(label => row(label)[2])], ["Ship the menu", 4, 1, 3, 3]);
+  // Days that have not come yet have no remaining count, in the table and in the chart.
+  assert.deepEqual(report.burndown.map((_, index) => row("Day", index + 1)), report.burndown.map((point, index) => [46_370 + index, undefined, point.remaining ?? undefined, point.ideal]));
+  const [line, columns, status] = [1, 2, 3].map(number => files.get(`xl/charts/chart${number}.xml`)!), day = rowWith(cells, "Day");
+  assert.deepEqual([stored(line), stored(line, 2)], [[4, 3, 3], [4, 3, 2, 1, 0]]);
+  assert.deepEqual(references(line).filter(reference => reference.includes(":")), ["A", "C", "A", "D"].map(column => `Report!$${column}$${day + 1}:$${column}$${day + 5}`));
+  assert.match(line, /<c:lineChart>[^]*17785F[^]*prstDash[^]*<c:legend>/);
+  assert.deepEqual([stored(columns), cells.get(`C${rowWith(cells, "Average")}`)], [[5, 8], { style: cells.get(`C${rowWith(cells, "Average")}`)!.style, formula: `AVERAGE(C${rowWith(cells, "Sprint") + 1}:C${rowWith(cells, "Sprint") + 2})`, value: 6.5 }]);
+  assert.deepEqual([1, 2, 3].map(below => row("Status", below)), [["Review", undefined, 2, 0.5], ["To do", undefined, 1, 0.25], ["Done", undefined, 1, 0.25]]);
+  assert.match(status, /<c:barDir val="bar"\/>[^]*<c:orientation val="maxMin"\/>/); // the first row is drawn at the top
+  const tickets = cellsOf(files.get("xl/worksheets/sheet2.xml")!), ticket = (number: number) => ["A", "B", "C", "D", "E", "F"].map(column => tickets.get(column + number)!).map(cell => cell.text ?? cell.value);
+  assert.deepEqual([ticket(2), ticket(3)], [["CAF-0", "Ticket 0", "Done", "High", "Unassigned", 46_371], ["CAF-1", "Ticket 1", "Review", "High", "Asra", undefined]]);
+  // Before a first sprint is completed there is no velocity to show.
+  const first = await unzip(sprintWorkbook({ project: excelWeek.project, report, velocity: [], today: "2026-12-16" }));
+  assert.deepEqual([[...first.keys()].filter(name => name.includes("charts/")).length, first.get("xl/worksheets/sheet1.xml")!.includes("Velocity")], [3, false]);
+});
